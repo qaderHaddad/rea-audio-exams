@@ -689,7 +689,7 @@ function finish(){
     ${EXAM.submitUrl ? '<div class="sendnote wait noprint" id="sendNote">Sending your answers to your teacher…</div>' : ''}`;
   EXAM.questions.forEach(q => {
     if (!q.parts){ if (q.section) h += `<h2 style="font-size:1rem;margin:18px 0 0">${esc(q.section)}</h2>`; return; }
-    if (q.passage && q.parts.every(p => p.type === 'read')) return;   // reading-text cards have no answers
+    if (q.parts.every(p => p.type === 'read')) return;   // reading-text / reference cards have no answers
     h += `<div class="rq"><div class="qt">${esc(q.heading || 'Question ' + q.n)}</div>`;
     if (q.intro) h += `<div>${esc(q.intro)}</div>`;
     if (q.image) h += `<img class="qimg" src="${q.image}" alt="">`;
