@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Audio Exam</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{
   /* Rawabi English Academy: navy #1B4164 + red #E21D39 (from the logo) */
@@ -81,6 +81,15 @@ header.top .sub{color:var(--muted);font-size:.8rem}
 .btn.primary{background:var(--red);color:#fff}
 .btn.primary:hover{background:var(--red-dark);border-color:transparent}
 .btn.small{min-height:40px;padding:4px 10px;font-size:.75rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn.loading .ic,.btn.speaking .ic{font-size:0!important}
+.btn.loading .ic::after{content:"";display:inline-block;width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+.btn.speaking .ic::after{content:"⏹";font-size:1.05rem}
+.btn.speaking{box-shadow:0 0 0 3px var(--hl)}
+.hear.loading{font-size:0!important}
+.hear.loading::after{content:"";display:inline-block;width:18px;height:18px;border:3px solid var(--navy);border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+.hear.speaking{background:var(--hl)!important}
+.voicehint{background:var(--navy-tint);border-radius:12px;padding:10px 14px;margin:12px 0;display:none;font-size:.85rem}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(226,29,57,.5)}50%{box-shadow:0 0 0 8px rgba(226,29,57,0)}}
 
 .ans{margin-top:10px}
@@ -88,6 +97,13 @@ header.top .sub{color:var(--muted);font-size:.8rem}
 textarea{width:100%;border:2px solid #A9B8C8;border-radius:10px;padding:10px 12px;background:#FCFDFE;color:var(--ink);resize:vertical;line-height:1.6}
 textarea:focus{outline:3px solid var(--navy-2);outline-offset:1px;border-color:var(--navy)}
 textarea.reading{outline:3px solid #F2B705}
+.passage{background:#FBFAF6;border:2px solid var(--line);border-radius:12px;padding:6px 16px 10px;margin:8px 0 12px}
+.passage .ptitle{font-weight:700;color:var(--navy);font-size:1.05rem;margin:10px 0 0}
+.passage .para{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+.passage .para .say{flex:1}
+.passage .phead{font-weight:700;color:var(--red-dark);font-size:.8rem;letter-spacing:.04em}
+.wcount{font-size:.8rem;font-weight:700;color:var(--muted);margin:2px 0 4px}
+.wcount.ok{color:var(--ok)}
 .interim{color:var(--muted);font-style:italic;min-height:1.2em;font-size:.85rem}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 
@@ -133,6 +149,19 @@ body.reviewing #review{display:block}
   .wrap{max-width:none;padding:0}
 }
 @media (max-width:560px){ .bar .t{flex-basis:100%} }
+/* Arabic / right-to-left exams ("lang": "ar") */
+html[dir=rtl] body{font-family:"Noto Naskh Arabic","Geeza Pro","Tahoma","Arial",sans-serif;letter-spacing:0;word-spacing:.08em;line-height:1.9}
+html[dir=rtl] header.top .dept,html[dir=rtl] .passage .phead{letter-spacing:0;text-transform:none}
+html[dir=rtl] .plabel{margin-right:0;margin-left:.4em}
+html[dir=rtl] .help ol{padding-left:0;padding-right:1.3em}
+html[dir=rtl] .qlines{padding-left:0;padding-right:4px}
+html[dir=rtl] .opt button.pick{text-align:right}
+html[dir=rtl] .opt button.hear{border-left:0;border-right:2px solid var(--line)}
+html[dir=rtl] .rq .mk{float:left}
+html[dir=rtl] .mbox{margin-left:0;margin-right:6px}
+html[dir=rtl] textarea,html[dir=rtl] input{direction:rtl}
+.poem{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px;text-align:center}
+@media (max-width:640px){ .poem{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -140,12 +169,12 @@ body.reviewing #review{display:block}
 <div class="bar noprint">
   <div class="in">
     <div class="t" id="barTitle"></div>
-    <label class="ctl">Speed <input type="range" id="rate" min="0.6" max="1.4" step="0.1" value="0.9"></label>
-    <label class="ctl">Voice <select id="voice"></select></label>
+    <label class="ctl"><span id="lblSpeed">Speed</span> <input type="range" id="rate" min="0.6" max="1.4" step="0.1" value="0.9"></label>
+    <label class="ctl"><span id="lblVoice">Voice</span> <select id="voice"></select></label>
     <span class="ctl"><button class="btn small" id="smaller" aria-label="Smaller text">A−</button><button class="btn small" id="bigger" aria-label="Bigger text">A+</button></span>
-    <span class="timerbox"><span class="timer" id="timer" aria-live="off">⏱ 0:00</span><button class="btn small" id="timerToggle"><span class="ic">▶</span><span class="lbl">Start</span></button><button class="btn small" id="timerReset" aria-label="Reset timer"><span class="ic">↺</span>Reset</button></span>
+    <span class="timerbox"><span class="timer" id="timer" aria-live="off">⏱ 0:00</span><button class="btn small" id="timerToggle"><span class="ic">▶</span><span class="lbl">Start</span></button><button class="btn small" id="timerReset" aria-label="Reset timer"><span class="ic">↺</span><span class="lbl">Reset</span></button></span>
     <span class="sync" id="sync" hidden></span>
-    <button class="btn small" id="stopAll"><span class="ic">🔇</span>Stop sound</button>
+    <button class="btn small" id="stopAll"><span class="ic">🔇</span><span class="lbl">Stop sound</span></button>
   </div>
 </div>
 
@@ -160,26 +189,28 @@ body.reviewing #review{display:block}
   </header>
 
   <div class="warn" id="noMic"></div>
+  <div class="voicehint" id="voiceHint">🔊 <b>لقراءة أوضح وأكثر طبيعية:</b> افتح هذه الصفحة في متصفح <b>Microsoft Edge</b> واختر صوتًا ينتهي بكلمة «Natural» من قائمة «الصوت» في الأعلى.</div>
+  <div class="warn" id="noVoice"><b>لا يوجد صوت عربي للقراءة على هذا الجهاز.</b> افتح هذه الصفحة في متصفح <b>Microsoft Edge</b>، ففيه أصوات عربية جاهزة. على جهاز Mac يمكن استخدام <b>Safari</b> أو <b>Chrome</b> بعد تثبيت صوت عربي (مثل «ماجد») من إعدادات النظام ← تسهيلات الاستخدام ← المحتوى المنطوق.</div>
 
   <div class="card help">
     <div class="qhead"><h2 class="say" id="howTitle">How this exam works</h2>
-      <button class="btn listen" id="howListen"><span class="ic">🔊</span>Listen</button></div>
+      <button class="btn listen" id="howListen"><span class="ic">🔊</span><span class="lbl">Listen</span></button></div>
     <ol id="howList"></ol>
   </div>
 
   <div class="card">
     <div class="ans">
-      <div class="alabel">Your name</div>
+      <div class="alabel" id="nameLabel">Your name</div>
       <div class="namebox">
         <input id="studentName" autocomplete="off" placeholder="Name">
-        <button class="btn mic" data-mic="studentName"><span class="ic">🎤</span><span class="lbl">Say it</span></button>
+        <button class="btn mic" data-mic="studentName" id="nameMic"><span class="ic">🎤</span><span class="lbl">Say it</span></button>
       </div>
     </div>
   </div>
 
   <div id="questions"></div>
 
-  <div class="finish"><button class="btn primary" id="finishBtn"><span class="ic">✅</span>I have finished</button></div>
+  <div class="finish"><button class="btn primary" id="finishBtn"><span class="ic">✅</span><span class="lbl">I have finished</span></button></div>
 </div>
 
 <div class="wrap" id="review"></div>
@@ -192,7 +223,20 @@ body.reviewing #review{display:block}
 </div>
 
 <script>
-const EXAM = {"id": "y10-chem-unit11", "slug": "y10-chem-unit11", "title": "Chemistry Unit 11 Exam (11.1, 11.2 and 11.4)", "short": "Y10 Chemistry Unit 11 Exam (audio version)", "subject": "Chemistry", "dept": "Chemistry", "teacher": "Christine Massad", "year": "10", "total": 27, "date": "", "questions": [{"section": "Paper 2 questions"}, {"n": 1, "key": "p2-1", "ref": "P2 Q1", "parts": [{"text": "What is the structure of butanoic acid?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "CH₃CH₂CO₂H", "say": "C H 3, C H 2, C O 2 H"}, {"key": "B", "text": "CH₃CH₂CH₂CO₂H", "say": "C H 3, C H 2, C H 2, C O 2 H"}, {"key": "C", "text": "CH₃CH₂CH₂CH₂CO₂H", "say": "C H 3, C H 2, C H 2, C H 2, C O 2 H"}, {"key": "D", "text": "CH₃CH₂CH₂CO₂CH₃", "say": "C H 3, C H 2, C H 2, C O 2, C H 3"}]}]}, {"n": 2, "key": "p2-2", "ref": "P2 Q2", "parts": [{"text": "Which statement about homologous series and isomerism is correct?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Butane and butene are structural isomers."}, {"key": "B", "text": "Compounds in the same homologous series have the same general formula."}, {"key": "C", "text": "Compounds in the same homologous series have the same molecular formula."}, {"key": "D", "text": "Structural isomers have different molecular formulae."}]}]}, {"n": 3, "key": "p2-3", "ref": "P2 Q3", "parts": [{"text": "Which statement about alkanes is correct?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "They burn in oxygen."}, {"key": "B", "text": "They contain carbon, hydrogen and oxygen atoms."}, {"key": "C", "text": "They contain double bonds."}, {"key": "D", "text": "They contain ionic bonds."}]}]}, {"n": 4, "key": "p2-4", "ref": "P2 Q4", "intro": "Increasing the number of atoms in one molecule of a hydrocarbon increases the amount of energy released when it burns.", "parts": [{"text": "What is the correct order? Each answer goes from less energy released to more energy released.", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "ethene → ethane → methane", "say": "ethene, then ethane, then methane"}, {"key": "B", "text": "ethene → methane → ethane", "say": "ethene, then methane, then ethane"}, {"key": "C", "text": "methane → ethane → ethene", "say": "methane, then ethane, then ethene"}, {"key": "D", "text": "methane → ethene → ethane", "say": "methane, then ethene, then ethane"}]}]}, {"n": 5, "key": "p2-5", "ref": "P2 Q5", "intro": "The formulas of three hydrocarbons are listed.", "lines": [{"text": "1    CH₃CH(CH₃)CH₃", "say": "Number 1. C H 3, C H, open bracket, C H 3, close bracket, C H 3."}, {"text": "2    CH₃CH₂CH₂CHCH₂", "say": "Number 2. C H 3, C H 2, C H 2, C H, C H 2."}, {"text": "3    CH₃CH₂CH₂CH₂CH₃", "say": "Number 3. C H 3, C H 2, C H 2, C H 2, C H 3."}], "parts": [{"text": "Which compounds are members of the same homologous series?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "1, 2 and 3"}, {"key": "B", "text": "1 and 2 only"}, {"key": "C", "text": "1 and 3 only"}, {"key": "D", "text": "2 and 3 only"}]}]}, {"n": 6, "key": "p2-6", "ref": "P2 Q6", "intro": "Which of the named compounds have the correct structural formula?", "lines": [{"text": "1    ethanoic acid, CH₃CH₂COOH", "say": "Number 1. ethanoic acid. C H 3, C H 2, C O O H."}, {"text": "2    propan-2-ol, CH₃CH(OH)CH₃", "say": "Number 2. propan 2 ol. C H 3, C H, open bracket, O H, close bracket, C H 3."}, {"text": "3    but-2-ene, CH₃CH=CHCH₃", "say": "Number 3. but 2 ene. C H 3, C H, double bond, C H, C H 3."}], "parts": [{"text": "Choose the correct answer.", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "1 and 2"}, {"key": "B", "text": "1 and 3"}, {"key": "C", "text": "2 and 3"}, {"key": "D", "text": "3 only"}]}]}, {"n": 7, "key": "p2-7", "ref": "P2 Q7", "intro": "X, Y and Z are three hydrocarbons.", "lines": [{"text": "X    CH₂=CH₂", "say": "X. C H 2, double bond, C H 2."}, {"text": "Y    CH₃–CH=CH₂", "say": "Y. C H 3, single bond, C H, double bond, C H 2."}, {"text": "Z    CH₃–CH₂–CH=CH₂", "say": "Z. C H 3, single bond, C H 2, single bond, C H, double bond, C H 2."}, {"text": "What do compounds X, Y and Z have in common?"}, {"text": "1    They are all alkenes.", "say": "Number 1. They are all alkenes."}, {"text": "2    They are all part of the same homologous series.", "say": "Number 2. They are all part of the same homologous series."}, {"text": "3    They all have the same boiling point.", "say": "Number 3. They all have the same boiling point."}], "parts": [{"text": "Choose the correct answer.", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "1, 2 and 3"}, {"key": "B", "text": "1 and 2 only"}, {"key": "C", "text": "1 and 3 only"}, {"key": "D", "text": "2 and 3 only"}]}]}, {"section": "Paper 4 questions"}, {"n": 1, "key": "p4-1", "ref": "P4 Q1", "intro": "Compound P, CH₃–CH₃, undergoes a substitution reaction with chlorine.", "intro_say": "Compound P, C H 3, single bond, C H 3, undergoes a substitution reaction with chlorine.", "parts": [{"label": "a", "text": "What is meant by the term substitution reaction?", "marks": 1, "rows": 2}, {"label": "b", "text": "State a condition required for this reaction to occur.", "marks": 1, "rows": 1}, {"label": "c", "text": "Write a chemical equation for this reaction.", "marks": 2, "rows": 2}]}, {"n": 2, "key": "p4-2", "ref": "P4 Q2", "parts": [{"text": "Describe a chemical test to distinguish between a saturated and an unsaturated hydrocarbon.", "marks": 3, "type": "list", "items": ["Test:", "Observations with saturated hydrocarbon:", "Observations with unsaturated hydrocarbon:"], "rows": 2}]}, {"n": 3, "key": "p4-3", "ref": "P4 Q3", "intro": "The structures of five alkenes, A, B, C, D and E, are shown.", "image": "data:image/png;base64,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", "image_alt": "Displayed formulas of five alkenes, A to E.", "image_text": "In words: each alkene has two carbon atoms joined by a double bond. The first carbon has two hydrogen atoms. The second carbon has one hydrogen atom and one other group. A: H.  B: CH₃.  C: CH₂CH₃.  D: CH₂CH₂CH₃.  E: CH₂CH₂CH₂CH₃.", "image_say": "In words: each alkene has two carbon atoms joined by a double bond. The first carbon has two hydrogen atoms. The second carbon has one hydrogen atom and one other group. In alkene A, the other group is a hydrogen atom, H. In alkene B, it is C H 3. In alkene C, it is C H 2, C H 3. In alkene D, it is C H 2, C H 2, C H 3. In alkene E, it is C H 2, C H 2, C H 2, C H 3.", "parts": [{"label": "a", "text": "What is the general formula of alkenes?", "marks": 1, "rows": 1}, {"label": "b", "text": "What is the molecular formula of alkene D?", "marks": 1, "rows": 1}, {"label": "c", "text": "Predict which alkene, A, B, C, D or E, has the highest boiling point. Explain your answer.", "marks": 2, "type": "list", "items": ["Alkene:", "Explanation:"], "rows": 2}, {"label": "d", "text": "Which alkene, A, B, C, D or E, diffuses most quickly? Explain your answer.", "marks": 2, "type": "list", "items": ["Alkene:", "Explanation:"], "rows": 2}]}, {"n": 4, "key": "p4-4", "ref": "P4 Q4", "intro": "Methanol is a member of the homologous series of alcohols.", "parts": [{"label": "a", "text": "State two general characteristics of a homologous series.", "marks": 2, "type": "list", "items": ["Characteristic 1:", "Characteristic 2:"], "rows": 2}, {"label": "b", "subintro": "Audio version: instead of drawing, describe each structure in words. Start with the first carbon atom and say every atom and bond joined to it, then move on to the next atom.", "text": "Draw the structures of two different alcohols, each containing three carbon atoms. Show all of the atoms and all of the bonds. Name these two alcohols.", "marks": 4, "type": "list", "items": ["Alcohol 1, structure in words:", "Alcohol 1, name:", "Alcohol 2, structure in words:", "Alcohol 2, name:"], "rows": 3}, {"label": "c", "text": "What term is used to describe compounds with the same molecular formula but different structural formulae?", "marks": 1, "rows": 1}]}], "submitUrl": "https://script.google.com/macros/s/AKfycbyMJ_2gKQmIDvy9KWrKNDUWUa12XDZdYI444jdX6IUylLcMSrNU7L4e2BEjZ5cKdIP6/exec"};
+const EXAM = {"id": "y10-chem-unit11", "slug": "y10-chem-unit11", "title": "Chemistry Unit 11 Exam (11.1, 11.2 and 11.4)", "short": "Y10 Chemistry Unit 11 Exam (audio version)", "subject": "Chemistry", "dept": "Chemistry", "teacher": "Christine Massad", "year": "10", "total": 27, "date": "", "questions": [{"section": "Paper 2 questions"}, {"n": 1, "key": "p2-1", "ref": "P2 Q1", "parts": [{"text": "What is the structure of butanoic acid?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "CH₃CH₂CO₂H", "say": "C H 3, C H 2, C O 2 H"}, {"key": "B", "text": "CH₃CH₂CH₂CO₂H", "say": "C H 3, C H 2, C H 2, C O 2 H"}, {"key": "C", "text": "CH₃CH₂CH₂CH₂CO₂H", "say": "C H 3, C H 2, C H 2, C H 2, C O 2 H"}, {"key": "D", "text": "CH₃CH₂CH₂CO₂CH₃", "say": "C H 3, C H 2, C H 2, C O 2, C H 3"}]}]}, {"n": 2, "key": "p2-2", "ref": "P2 Q2", "parts": [{"text": "Which statement about homologous series and isomerism is correct?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Butane and butene are structural isomers."}, {"key": "B", "text": "Compounds in the same homologous series have the same general formula."}, {"key": "C", "text": "Compounds in the same homologous series have the same molecular formula."}, {"key": "D", "text": "Structural isomers have different molecular formulae."}]}]}, {"n": 3, "key": "p2-3", "ref": "P2 Q3", "parts": [{"text": "Which statement about alkanes is correct?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "They burn in oxygen."}, {"key": "B", "text": "They contain carbon, hydrogen and oxygen atoms."}, {"key": "C", "text": "They contain double bonds."}, {"key": "D", "text": "They contain ionic bonds."}]}]}, {"n": 4, "key": "p2-4", "ref": "P2 Q4", "intro": "Increasing the number of atoms in one molecule of a hydrocarbon increases the amount of energy released when it burns.", "parts": [{"text": "What is the correct order? Each answer goes from less energy released to more energy released.", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "ethene → ethane → methane", "say": "ethene, then ethane, then methane"}, {"key": "B", "text": "ethene → methane → ethane", "say": "ethene, then methane, then ethane"}, {"key": "C", "text": "methane → ethane → ethene", "say": "methane, then ethane, then ethene"}, {"key": "D", "text": "methane → ethene → ethane", "say": "methane, then ethene, then ethane"}]}]}, {"n": 5, "key": "p2-5", "ref": "P2 Q5", "intro": "The formulas of three hydrocarbons are listed.", "lines": [{"text": "1    CH₃CH(CH₃)CH₃", "say": "Number 1. C H 3, C H, open bracket, C H 3, close bracket, C H 3."}, {"text": "2    CH₃CH₂CH₂CHCH₂", "say": "Number 2. C H 3, C H 2, C H 2, C H, C H 2."}, {"text": "3    CH₃CH₂CH₂CH₂CH₃", "say": "Number 3. C H 3, C H 2, C H 2, C H 2, C H 3."}], "parts": [{"text": "Which compounds are members of the same homologous series?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "1, 2 and 3"}, {"key": "B", "text": "1 and 2 only"}, {"key": "C", "text": "1 and 3 only"}, {"key": "D", "text": "2 and 3 only"}]}]}, {"n": 6, "key": "p2-6", "ref": "P2 Q6", "intro": "Which of the named compounds have the correct structural formula?", "lines": [{"text": "1    ethanoic acid, CH₃CH₂COOH", "say": "Number 1. ethanoic acid. C H 3, C H 2, C O O H."}, {"text": "2    propan-2-ol, CH₃CH(OH)CH₃", "say": "Number 2. propan 2 ol. C H 3, C H, open bracket, O H, close bracket, C H 3."}, {"text": "3    but-2-ene, CH₃CH=CHCH₃", "say": "Number 3. but 2 ene. C H 3, C H, double bond, C H, C H 3."}], "parts": [{"text": "Choose the correct answer.", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "1 and 2"}, {"key": "B", "text": "1 and 3"}, {"key": "C", "text": "2 and 3"}, {"key": "D", "text": "3 only"}]}]}, {"n": 7, "key": "p2-7", "ref": "P2 Q7", "intro": "X, Y and Z are three hydrocarbons.", "lines": [{"text": "X    CH₂=CH₂", "say": "X. C H 2, double bond, C H 2."}, {"text": "Y    CH₃–CH=CH₂", "say": "Y. C H 3, single bond, C H, double bond, C H 2."}, {"text": "Z    CH₃–CH₂–CH=CH₂", "say": "Z. C H 3, single bond, C H 2, single bond, C H, double bond, C H 2."}, {"text": "What do compounds X, Y and Z have in common?"}, {"text": "1    They are all alkenes.", "say": "Number 1. They are all alkenes."}, {"text": "2    They are all part of the same homologous series.", "say": "Number 2. They are all part of the same homologous series."}, {"text": "3    They all have the same boiling point.", "say": "Number 3. They all have the same boiling point."}], "parts": [{"text": "Choose the correct answer.", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "1, 2 and 3"}, {"key": "B", "text": "1 and 2 only"}, {"key": "C", "text": "1 and 3 only"}, {"key": "D", "text": "2 and 3 only"}]}]}, {"section": "Paper 4 questions"}, {"n": 1, "key": "p4-1", "ref": "P4 Q1", "intro": "Compound P, CH₃–CH₃, undergoes a substitution reaction with chlorine.", "intro_say": "Compound P, C H 3, single bond, C H 3, undergoes a substitution reaction with chlorine.", "parts": [{"label": "a", "text": "What is meant by the term substitution reaction?", "marks": 1, "rows": 2}, {"label": "b", "text": "State a condition required for this reaction to occur.", "marks": 1, "rows": 1}, {"label": "c", "text": "Write a chemical equation for this reaction.", "marks": 2, "rows": 2}]}, {"n": 2, "key": "p4-2", "ref": "P4 Q2", "parts": [{"text": "Describe a chemical test to distinguish between a saturated and an unsaturated hydrocarbon.", "marks": 3, "type": "list", "items": ["Test:", "Observations with saturated hydrocarbon:", "Observations with unsaturated hydrocarbon:"], "rows": 2}]}, {"n": 3, "key": "p4-3", "ref": "P4 Q3", "intro": "The structures of five alkenes, A, B, C, D and E, are shown.", "image": "__Q3_IMAGE__", "image_alt": "Displayed formulas of five alkenes, A to E.", "image_text": "In words: each alkene has two carbon atoms joined by a double bond. The first carbon has two hydrogen atoms. The second carbon has one hydrogen atom and one other group. A: H.  B: CH₃.  C: CH₂CH₃.  D: CH₂CH₂CH₃.  E: CH₂CH₂CH₂CH₃.", "image_say": "In words: each alkene has two carbon atoms joined by a double bond. The first carbon has two hydrogen atoms. The second carbon has one hydrogen atom and one other group. In alkene A, the other group is a hydrogen atom, H. In alkene B, it is C H 3. In alkene C, it is C H 2, C H 3. In alkene D, it is C H 2, C H 2, C H 3. In alkene E, it is C H 2, C H 2, C H 2, C H 3.", "parts": [{"label": "a", "text": "What is the general formula of alkenes?", "marks": 1, "rows": 1}, {"label": "b", "text": "What is the molecular formula of alkene D?", "marks": 1, "rows": 1}, {"label": "c", "text": "Predict which alkene, A, B, C, D or E, has the highest boiling point. Explain your answer.", "marks": 2, "type": "list", "items": ["Alkene:", "Explanation:"], "rows": 2}, {"label": "d", "text": "Which alkene, A, B, C, D or E, diffuses most quickly? Explain your answer.", "marks": 2, "type": "list", "items": ["Alkene:", "Explanation:"], "rows": 2}]}, {"n": 4, "key": "p4-4", "ref": "P4 Q4", "intro": "Methanol is a member of the homologous series of alcohols.", "parts": [{"label": "a", "text": "State two general characteristics of a homologous series.", "marks": 2, "type": "list", "items": ["Characteristic 1:", "Characteristic 2:"], "rows": 2}, {"label": "b", "subintro": "Audio version: instead of drawing, describe each structure in words. Start with the first carbon atom and say every atom and bond joined to it, then move on to the next atom.", "text": "Draw the structures of two different alcohols, each containing three carbon atoms. Show all of the atoms and all of the bonds. Name these two alcohols.", "marks": 4, "type": "list", "items": ["Alcohol 1, structure in words:", "Alcohol 1, name:", "Alcohol 2, structure in words:", "Alcohol 2, name:"], "rows": 3}, {"label": "c", "text": "What term is used to describe compounds with the same molecular formula but different structural formulae?", "marks": 1, "rows": 1}]}], "submitUrl": "https://script.google.com/macros/s/AKfycbyMJ_2gKQmIDvy9KWrKNDUWUa12XDZdYI444jdX6IUylLcMSrNU7L4e2BEjZ5cKdIP6/exec"};
+/* language: "lang": "ar" makes the whole page Arabic (right to left, Arabic voice and dictation) */
+const AR = EXAM.lang === 'ar';
+const tr = (en, ar) => AR ? ar : en;
+if (AR){
+  document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl';
+  const T = { lblSpeed:'السرعة', lblVoice:'الصوت', howTitle:'طريقة الامتحان', nameLabel:'اسمك' };
+  Object.entries(T).forEach(([id, t]) => { const e = document.getElementById(id); if (e) e.textContent = t; });
+  [['#timerReset','إعادة'],['#stopAll','أوقف الصوت'],['#howListen','استمع'],['#nameMic','تكلّم'],['#finishBtn','انتهيت']].forEach(([q,t]) => { document.querySelector(q + ' .lbl').textContent = t; });
+  document.getElementById('smaller').setAttribute('aria-label','تصغير الخط'); document.getElementById('bigger').setAttribute('aria-label','تكبير الخط');
+  document.getElementById('timerReset').setAttribute('aria-label','إعادة المؤقّت');
+  document.getElementById('studentName').placeholder = 'الاسم';
+  document.getElementById('nameMic').dataset.idle = 'تكلّم';
+}
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -207,7 +251,7 @@ if (!state.sid){ state.sid = newSid(); store.set(KEY, state); }
 if (state.started !== undefined){ delete state.started; }
 const save = () => { store.set(KEY, state); queueSync(); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const marksWord = m => m === 1 ? '1 mark' : m + ' marks';
+const marksWord = m => AR ? (m === 1 ? 'علامة واحدة' : m === 2 ? 'علامتان' : m <= 10 ? m + ' علامات' : m + ' علامة') : (m === 1 ? '1 mark' : m + ' marks');
 
 /* readable text: wraps each word in a span so we can highlight while reading */
 function readable(tag, text, cls, say){
@@ -232,45 +276,72 @@ const synth = window.speechSynthesis;
 let voices = [], speakToken = 0;
 function loadVoices(){
   if (!synth) return;
-  voices = synth.getVoices().filter(v => /^en/i.test(v.lang));
+  voices = synth.getVoices().filter(v => AR ? /^ar/i.test(v.lang) : /^en/i.test(v.lang));
   const sel = $('#voice'); const keep = store.get(KEY+':voice');
   sel.innerHTML = '';
   // prefer natural-sounding local voices
-  const rank = v => (/(UK|GB)/i.test(v.name+v.lang)?0:1) + (v.localService?0:2) + (/Google|Natural|Premium|Enhanced|Daniel|Serena|Samantha|Karen|Moira/i.test(v.name)?0:1);
+  const natural = v => /Online|Natural|Neural|Premium|Enhanced/i.test(v.name);
+  const rank = v => (natural(v) ? -4 : 0) + (AR ? 0 : (/(UK|GB)/i.test(v.name+v.lang)?0:1)) + (v.localService?0:2) + (/Google|Natural|Premium|Enhanced|Daniel|Serena|Samantha|Karen|Moira/i.test(v.name)?0:1);
   voices.sort((a,b)=>rank(a)-rank(b));
   voices.forEach((v,i) => { const o=document.createElement('option'); o.value=v.name; o.textContent=v.name.replace(/Microsoft |Google /,''); sel.appendChild(o); });
   if (keep && voices.some(v=>v.name===keep)) sel.value = keep;
+  if (AR){   // no Arabic voice on this computer: say so (this check runs again when voices finish loading)
+    if (voices.length) document.getElementById('noVoice').style.display = 'none';
+    // only robotic (non-neural) Arabic voices here: suggest Edge, whose Arabic voices sound natural
+    document.getElementById('voiceHint').style.display = voices.length && !voices.some(natural) ? 'block' : 'none';
+  }
 }
-if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; }
+if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; if (AR) setTimeout(() => { loadVoices(); if (!voices.length) document.getElementById('noVoice').style.display = 'block'; }, 2500); }
 $('#voice').onchange = e => store.set(KEY+':voice', e.target.value);
 
 function clearHL(){
   document.querySelectorAll('.reading').forEach(e=>e.classList.remove('reading'));
   document.querySelectorAll('.w.on').forEach(e=>e.classList.remove('on'));
 }
-function stopSpeaking(){ speakToken++; if (synth) synth.cancel(); clearHL(); }
+function stopSpeaking(){ speakToken++; if (synth) synth.cancel(); clearHL(); btnState(null); }
+/* Listen buttons: spinner while the voice loads, then a stop sign while it speaks; press again to stop */
+let pendingBtn = null, activeBtn = null, loadTimer = null;
+function btnState(b, st){
+  clearTimeout(loadTimer);
+  if (activeBtn && activeBtn !== b){ activeBtn.classList.remove('loading','speaking'); activeBtn.removeAttribute('aria-busy'); }
+  activeBtn = b;
+  if (!b) return;
+  b.classList.toggle('loading', st === 'loading'); b.classList.toggle('speaking', st === 'speaking');
+  if (st === 'loading'){ b.setAttribute('aria-busy','true'); loadTimer = setTimeout(() => { if (activeBtn === b && b.classList.contains('loading')) btnState(null); }, 10000); }
+  else b.removeAttribute('aria-busy');
+  if (!st){ b.classList.remove('loading','speaking'); activeBtn = null; }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.btn.listen, button.hear');
+  if (!b) return;
+  if (b === activeBtn){ e.stopImmediatePropagation(); e.preventDefault(); stopSpeaking(); return; }   // second press = stop
+  pendingBtn = b; setTimeout(() => { if (pendingBtn === b) pendingBtn = null; }, 0);
+}, true);
 
 /* speak a list of segments one after another */
 function speak(segs, onDone){
   if (!synth){ return; }
+  const btn = pendingBtn; pendingBtn = null;
   stopListening();
   stopSpeaking();
   const token = speakToken;
+  if (btn) btnState(btn, 'loading');
+  const done = () => { if (token === speakToken && btn) btnState(null); };
   const rate = parseFloat($('#rate').value);
   const voice = voices.find(v => v.name === $('#voice').value);
   let i = 0;
   const next = () => {
     if (token !== speakToken) return;
     clearHL();
-    if (i >= segs.length){ onDone && onDone(); return; }
+    if (i >= segs.length){ done(); onDone && onDone(); return; }
     const seg = segs[i++];
     if (!(seg.say || seg.text).trim()){ next(); return; }
     // long numbers (barcodes, product codes) are read digit by digit
     const sayText = seg.say || seg.text.replace(/\d{5,}/g, m => m.split('').join(' '));
     const sameText = sayText === seg.text;
     const u = new SpeechSynthesisUtterance(sayText);
-    u.rate = rate; if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
-    u.onstart = () => { if (seg.el){ seg.el.classList.add('reading'); seg.el.scrollIntoView({block:'nearest',behavior:'smooth'}); } };
+    u.rate = rate; if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = AR ? 'ar' : 'en-GB';
+    u.onstart = () => { if (token === speakToken && btn) btnState(btn, 'speaking'); if (seg.el){ seg.el.classList.add('reading'); seg.el.scrollIntoView({block:'nearest',behavior:'smooth'}); } };
     u.onboundary = e => {
       if (!sameText) return;
       if (e.name && e.name !== 'word') return;
@@ -291,13 +362,14 @@ const undoStack = {};   // undo stack per field
 
 if (!SR){
   const w = $('#noMic'); w.style.display='block';
-  w.innerHTML = '<b>Talking to type is not built into this browser.</b> Please open this file in <b>Google Chrome</b> or <b>Microsoft Edge</b>. On a Mac you can also click in an answer box and press the <b>🌐 / Fn key twice</b> to use Mac dictation.';
+  w.innerHTML = tr('<b>Talking to type is not built into this browser.</b> Please open this file in <b>Google Chrome</b> or <b>Microsoft Edge</b>. On a Mac you can also click in an answer box and press the <b>🌐 / Fn key twice</b> to use Mac dictation.',
+    '<b>الكتابة بالصوت غير متوفرة في هذا المتصفح.</b> افتح الصفحة في <b>Google Chrome</b> أو <b>Microsoft Edge</b>. على جهاز Mac يمكنك أيضًا الضغط في مربع الإجابة ثم الضغط على مفتاح <b>🌐 / Fn مرتين</b> لاستخدام الإملاء الصوتي.');
 }
 
 function getField(id){ return document.getElementById(id); }
 function setValue(id, val){
   const f = getField(id); f.value = val;
-  if (id === 'studentName') state.name = val; else state.answers[id] = val;
+  if (id === 'studentName') state.name = val; else { state.answers[id] = val; answering(); }
   save();
 }
 
@@ -309,7 +381,7 @@ function startListening(id, btn){
   undoStack[id] = undoStack[id] || [];
   undoStack[id].push(getField(id).value);
   rec = new SR();
-  rec.lang = 'en-GB'; rec.continuous = true; rec.interimResults = true;
+  rec.lang = AR ? (window._arLang || 'ar-PS') : 'en-GB'; rec.continuous = true; rec.interimResults = true;
   const interimEl = document.getElementById('int-' + id);
   rec.onresult = e => {
     let interim = '';
@@ -320,21 +392,22 @@ function startListening(id, btn){
         if (!t) continue;
         t = spokenPunctuation(t);
         const cur = getField(id).value;
-        const needCap = !cur.trim() || /[.!?]\s*$/.test(cur);
+        const needCap = !AR && (!cur.trim() || /[.!?]\s*$/.test(cur));
         if (needCap) t = t.charAt(0).toUpperCase() + t.slice(1);
-        const sep = cur && !/\s$/.test(cur) && !/^[.,!?]/.test(t) ? ' ' : '';
+        const sep = cur && !/\s$/.test(cur) && !/^[.,!?،؟]/.test(t) ? ' ' : '';
         setValue(id, cur + sep + t);
       } else interim += r[0].transcript;
     }
     if (interimEl) interimEl.textContent = interim ? '… ' + interim : '';
   };
   rec.onerror = e => {
+    if (AR && e.error === 'language-not-supported' && !window._arLang){ window._arLang = 'ar-JO'; return; }   // older browsers: fall back to Jordan Arabic
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
       recWanted = false;
-      showModal('The microphone is blocked. Ask your teacher to allow the microphone for this page, then try again.', [['OK', hideModal]]);
+      showModal(tr('The microphone is blocked. Ask your teacher to allow the microphone for this page, then try again.', 'الميكروفون مغلق. اطلب من معلّمك السماح باستخدام الميكروفون لهذه الصفحة، ثم حاول مرة أخرى.'), [[tr('OK','حسنًا'), hideModal]]);
     } else if (e.error === 'network'){
       recWanted = false;
-      showModal('Talking to type needs the internet in this browser. Ask your teacher to check the Wi-Fi.', [['OK', hideModal]]);
+      showModal(tr('Talking to type needs the internet in this browser. Ask your teacher to check the Wi-Fi.', 'الكتابة بالصوت تحتاج إلى الإنترنت. اطلب من معلّمك التأكد من اتصال الإنترنت.'), [[tr('OK','حسنًا'), hideModal]]);
     }
   };
   rec.onend = () => {
@@ -350,11 +423,13 @@ function stopListening(){
   if (recBtn) btnIdle(recBtn);
   rec = null; recField = null; recBtn = null;
 }
-function btnLive(b){ b.classList.add('live'); b.querySelector('.lbl').textContent = 'Stop talking'; b.querySelector('.ic').textContent='⏺'; }
-function btnIdle(b){ b.classList.remove('live'); b.querySelector('.lbl').textContent = b.dataset.idle || 'Say it'; b.querySelector('.ic').textContent='🎤'; }
+function btnLive(b){ b.classList.add('live'); b.querySelector('.lbl').textContent = tr('Stop talking','أوقف التسجيل'); b.querySelector('.ic').textContent='⏺'; }
+function btnIdle(b){ b.classList.remove('live'); b.querySelector('.lbl').textContent = b.dataset.idle || tr('Say it','تكلّم'); b.querySelector('.ic').textContent='🎤'; }
 
 /* simple spoken punctuation */
 function spokenPunctuation(t){
+  if (AR) return t.replace(/(^|\s)فاصلة(?=\s|$)/g, '،').replace(/(^|\s)علامة استفهام(?=\s|$)/g, '؟')
+                  .replace(/(^|\s)علامة تعجب(?=\s|$)/g, '!').replace(/(^|\s)نقطة(?=\s|$)/g, '.').replace(/\s*(^|\s)سطر جديد(?=\s|$)\s*/g, '\n');
   return t.replace(/\s*\b(full stop|period)\b/gi, '.')
           .replace(/\s*\bcomma\b/gi, ',')
           .replace(/\s*\bquestion mark\b/gi, '?')
@@ -371,17 +446,23 @@ document.addEventListener('click', e => {
 /* ---------- build the exam ---------- */
 $('#barTitle').textContent = EXAM.short;
 $('#title').textContent = EXAM.title;
-$('#dept').textContent = `Rawabi English Academy · ${EXAM.dept || 'IT Department'}`;
-$('#sub').textContent = [EXAM.subject, `Year ${EXAM.year}`, EXAM.duration, `${EXAM.total} marks`, EXAM.date, EXAM.teacher ? 'Teacher: ' + EXAM.teacher : ''].filter(Boolean).join(' · ');
+$('#dept').textContent = `${tr('Rawabi English Academy','أكاديمية روابي الإنجليزية')} · ${EXAM.dept || 'IT Department'}`;
+$('#sub').textContent = [EXAM.subject, EXAM.year ? tr(`Year ${EXAM.year}`, `الصف ${EXAM.year}`) : '', EXAM.duration, tr(`${EXAM.total} marks`, `${EXAM.total} علامة`), EXAM.date, EXAM.teacher ? tr('Teacher: ','المعلّم: ') + EXAM.teacher : ''].filter(Boolean).join(' · ');
 document.title = EXAM.short;
 
-const howSteps = [
+const howSteps = EXAM.howSteps || (AR ? [
+  'اضغط زرّ «استمع» الأزرق لتسمع السؤال. يمكنك الاستماع مرات كثيرة كما تريد.',
+  'اضغط زرّ «تكلّم» الأحمر، ثم قل إجابتك. ستظهر كلماتك في المربع.',
+  'اضغط «أوقف التسجيل» عندما تنتهي. ثم اضغط «استمع لإجابتي» لتتأكد منها.',
+  'إذا كانت كلمة خاطئة، اضغط «تراجع» ثم قلها مرة أخرى. يمكنك أيضًا أن تقول: فاصلة، أو نقطة.',
+  'عندما تجيب عن كل الأسئلة، اضغط «انتهيت» في أسفل الصفحة.'
+] : [
   'Press a blue Listen button to hear a question. You can listen as many times as you want.',
   'Press a red Say it button, then say your answer. Your words will appear in the box.',
   'Press Stop talking when you have finished. Then press Play my answer to check it.',
   'If a word is wrong, press Undo, then say it again. You can also say comma or full stop.',
   'When you have answered every question, press I have finished at the bottom.'
-];
+]);
 const howSegs = [segOf($('#howTitle'))];
 howSteps.forEach(s => { const li = readable('li', s); $('#howList').appendChild(li); howSegs.push(segOf(li)); });
 $('#howListen').onclick = () => speak(howSegs);
@@ -391,15 +472,15 @@ function answerBlock(id, label, rows, sayLabel){
   let labelEl = null;
   if (label){ labelEl = readable('div', label, 'alabel'); wrap.appendChild(labelEl); }
   const ta = document.createElement('textarea'); ta.id = id; ta.rows = rows;
-  ta.setAttribute('aria-label', sayLabel || label || 'Answer');
+  ta.setAttribute('aria-label', sayLabel || label || tr('Answer','الإجابة'));
   ta.value = state.answers[id] || '';
-  ta.oninput = () => { state.answers[id] = ta.value; save(); };
+  ta.oninput = () => { state.answers[id] = ta.value; answering(); save(); };
   wrap.appendChild(ta);
   const int = document.createElement('div'); int.className='interim'; int.id='int-'+id; wrap.appendChild(int);
   const tools = document.createElement('div'); tools.className = 'tools';
-  tools.innerHTML = `<button class="btn mic" data-mic="${id}" data-idle="Say it"><span class="ic">🎤</span><span class="lbl">Say it</span></button>
-    <button class="btn listen" data-play="${id}"><span class="ic">▶️</span>Play my answer</button>
-    <button class="btn" data-undo="${id}"><span class="ic">↩️</span>Undo</button>`;
+  tools.innerHTML = `<button class="btn mic" data-mic="${id}" data-idle="${tr('Say it','تكلّم')}"><span class="ic">🎤</span><span class="lbl">${tr('Say it','تكلّم')}</span></button>
+    <button class="btn listen" data-play="${id}"><span class="ic">▶️</span>${tr('Play my answer','استمع لإجابتي')}</button>
+    <button class="btn" data-undo="${id}"><span class="ic">↩️</span>${tr('Undo','تراجع')}</button>`;
   wrap.appendChild(tools);
   return { wrap, labelEl };
 }
@@ -409,18 +490,22 @@ document.addEventListener('click', e => {
   if (p){
     const ta = getField(p.dataset.play);
     const v = ta.value.trim();
-    speak([{ el:ta, text: v || 'This answer is empty.', words:[] }]);
+    speak([{ el:ta, text: v || tr('This answer is empty.','هذا المربع فارغ.'), words:[] }]);
   }
   const u = e.target.closest('[data-undo]');
   if (u){
     const id = u.dataset.undo; const h = undoStack[id];
     if (recField === id) stopListening();
-    if (h && h.length){ setValue(id, h.pop()); speak([plainSeg('Undone.')]); }
-    else { setValue(id, ''); speak([plainSeg('The box is now empty.')]); }
+    if (h && h.length){ setValue(id, h.pop()); speak([plainSeg(tr('Undone.','تمّ التراجع.'))]); }
+    else { setValue(id, ''); speak([plainSeg(tr('The box is now empty.','أصبح المربع فارغًا.'))]); }
   }
 });
 
-const QS = EXAM.questions.filter(q => q.parts);           // section headings have no parts
+const QS = EXAM.questions.filter(q => q.parts);
+if (EXAM.listenOnly){   /* listen-only (e.g. practical exams): no name box, no finish, nothing saved */
+  document.querySelectorAll('.finish').forEach(e => e.style.display = 'none');
+  const n = document.getElementById('studentName'); if (n && n.closest('.card')) n.closest('.card').style.display = 'none';
+}           // section headings have no parts
 const qKey = q => q.key || q.n;                            // unique id (Paper 2 Q1 vs Paper 4 Q1)
 const qRef = q => q.ref || q.n;                            // how answers are labelled for the teacher
 const optOf = o => typeof o === 'string' ? { text:o } : o;
@@ -432,9 +517,9 @@ EXAM.questions.forEach((q, qi) => {
   if (!q.parts){ if (q.section){ const s = readable('h2', q.section, 'section'); Q.appendChild(s); s.onclick = () => speak([segOf(s)]); } return; }
   const card = document.createElement('section'); card.className = 'card qcard';
   const head = document.createElement('div'); head.className = 'qhead';
-  const h2 = readable('h2', q.heading || `Question ${q.n}`, null, q.heading_say);
+  const h2 = readable('h2', q.heading || tr(`Question ${q.n}`, `السؤال ${q.n}`), null, q.heading_say);
   const qTotal = q.parts.reduce((a,p)=>a+p.marks,0);
-  const lb = document.createElement('button'); lb.className = 'btn listen'; lb.innerHTML = '<span class="ic">🔊</span>Listen to the whole question';
+  const lb = document.createElement('button'); lb.className = 'btn listen'; lb.innerHTML = '<span class="ic">🔊</span>' + tr('Listen to the whole question','استمع إلى السؤال كاملًا');
   head.append(h2, lb);
   card.appendChild(head);
   const qSegs = [segOf(h2)];
@@ -446,12 +531,27 @@ EXAM.questions.forEach((q, qi) => {
     if (q.image_say){ const d = readable('div', q.image_text || q.image_say, 'imgdesc', q.image_text ? q.image_say : undefined); card.appendChild(d); introSegs.push(segOf(d)); }
   }
   if (q.lines){
-    const box = document.createElement('div'); box.className = 'qlines';
+    const box = document.createElement('div'); box.className = 'qlines' + (q.poem ? ' poem' : '');
     q.lines.forEach(l => { const o = optOf(l); const el = readable('div', o.text, 'qline', o.say); box.appendChild(el); introSegs.push(segOf(el)); });
     card.appendChild(box);
   }
   if (q.after){ const a = readable('p', q.after, null, q.after_say); card.appendChild(a); introSegs.push(segOf(a)); }
   qSegs.push(...introSegs);
+  if (q.passage){   /* reading text: each paragraph has its own Listen button */
+    const box = document.createElement('div'); box.className = 'passage';
+    q.passage.forEach(pg => {
+      if (pg.title){ const t = readable('div', pg.title, 'ptitle', pg.title_say); box.appendChild(t); qSegs.push(segOf(t)); }
+      const row = document.createElement('div'); row.className = 'para';
+      const col = document.createElement('div'); col.style.flex = '1';
+      const segs = [];
+      if (pg.head){ const h = readable('div', pg.head, 'phead', pg.head_say); col.appendChild(h); segs.push(segOf(h)); }
+      const el = readable('div', pg.text, null, pg.say); col.appendChild(el); segs.push(segOf(el));
+      const b = document.createElement('button'); b.className = 'btn listen small'; b.innerHTML = '<span class="ic">🔊</span>' + tr('Listen','استمع');
+      b.onclick = () => speak(segs);
+      row.append(col, b); box.appendChild(row); qSegs.push(...segs);
+    });
+    card.appendChild(box);
+  }
 
   let curSub = null;   // lead-in shared by sub-parts, e.g. (b)(i), (b)(ii)
   q.parts.forEach((p, pi) => {
@@ -464,20 +564,26 @@ EXAM.questions.forEach((q, qi) => {
     const line = document.createElement('div'); line.className = 'qhead';
     const lead = p.label ? (p.disp || `(${p.label})`) + ' ' : '';
     const txt = readable('div', lead + p.text, null, p.text_say ? lead + p.text_say : undefined);
-    const mk = document.createElement('span'); mk.className='marks'; mk.textContent = `[${p.marks}]`;
-    const pl = document.createElement('button'); pl.className='btn listen small'; pl.innerHTML='<span class="ic">🔊</span>Listen';
+    const mk = document.createElement('span'); mk.className='marks'; mk.textContent = p.marks ? `[${p.marks}]` : '';
+    const pl = document.createElement('button'); pl.className='btn listen small'; pl.innerHTML='<span class="ic">🔊</span>' + tr('Listen','استمع');
     const left = document.createElement('div'); left.style.flex='1 1 300px'; left.appendChild(txt);
     line.append(left, mk, pl);
     part.appendChild(line);
+    if (p.spell){
+      const sb = document.createElement('button'); sb.className = 'btn listen small'; sb.style.marginTop = '6px';
+      sb.innerHTML = '<span class="ic">🔤</span>' + (p.spell_label || tr('Spell it out','تهجئة الجملة حرفًا حرفًا'));
+      sb.onclick = () => speak([plainSeg(p.spell)]);
+      part.appendChild(sb);
+    }
     const txtSeg = segOf(txt);
-    const markSeg = plainSeg(`This part is worth ${marksWord(p.marks)}.`);
-    pSegs.push(txtSeg, markSeg); qSegs.push(txtSeg, markSeg);
+    const markSeg = plainSeg(p.marks ? tr(`This part is worth ${marksWord(p.marks)}.`, `لهذا الجزء ${marksWord(p.marks)}.`) : '');
+    if (p.marks){ pSegs.push(txtSeg, markSeg); qSegs.push(txtSeg, markSeg); } else { pSegs.push(txtSeg); qSegs.push(txtSeg); }
 
     if (p.type === 'choice'){
       const id = `q${qKey(q)}${p.label||''}`;
       const picks = new Set(state.picks[id] || []);
       const grid = document.createElement('div'); grid.className = 'opts' + (p.options.some(r => optLabel(optOf(r)).length > 16) ? ' wide' : '');
-      const info = readable('div', `Choose ${p.pick === 1 ? '1 answer' : p.pick}. Press an answer to choose it. Press it again to un-choose it.`, 'pickinfo');
+      const info = readable('div', tr(`Choose ${p.pick === 1 ? '1 answer' : p.pick}. Press an answer to choose it. Press it again to un-choose it.`, `اختر ${p.pick === 1 ? 'إجابة واحدة' : p.pick}. اضغط على الإجابة لتختارها، واضغطها مرة أخرى لتلغي اختيارها.`), 'pickinfo');
       const optSegs = [];
       p.options.forEach((raw, oi) => {
         const opt = optOf(raw), o = optLabel(opt), oSay = optSay(opt);
@@ -485,33 +591,46 @@ EXAM.questions.forEach((q, qi) => {
         const pick = document.createElement('button'); pick.className='pick';
         if (opt.key){ const k = document.createElement('b'); k.className = 'key'; k.textContent = opt.key; pick.append(k, document.createTextNode(' ' + opt.text)); }
         else pick.textContent = o;
-        const hear = document.createElement('button'); hear.className='hear'; hear.textContent='🔊'; hear.setAttribute('aria-label','Listen to option ' + (opt.key || o));
+        const hear = document.createElement('button'); hear.className='hear'; hear.textContent='🔊'; hear.setAttribute('aria-label', tr('Listen to option ','استمع إلى الخيار ') + (opt.key || o));
         box._seg = { el:box, text:o, words:[], say:oSay };
         optSegs.push(box._seg);
         hear.onclick = () => speak([box._seg]);
         pick.onclick = () => {
-          if (picks.has(o)){ picks.delete(o); box.classList.remove('sel'); speak([plainSeg(`${oSay}. Not chosen.`)]); }
+          if (picks.has(o)){ picks.delete(o); box.classList.remove('sel'); speak([plainSeg(tr(`${oSay}. Not chosen.`, `${oSay}. أُلغي الاختيار.`))]); }
           else {
-            if (picks.size >= p.pick){ speak([plainSeg(`You have already chosen ${p.pick}. Press one of them again to un-choose it first.`)]); return; }
-            picks.add(o); box.classList.add('sel'); speak([plainSeg(`${oSay}. Chosen. You have chosen ${picks.size} of ${p.pick}.`)]);
+            if (picks.size >= p.pick){ speak([plainSeg(tr(`You have already chosen ${p.pick}. Press one of them again to un-choose it first.`, `لقد اخترت ${p.pick} من قبل. اضغط على اختيارك مرة أخرى لتلغيه أولًا.`))]); return; }
+            picks.add(o); box.classList.add('sel'); speak([plainSeg(tr(`${oSay}. Chosen. You have chosen ${picks.size} of ${p.pick}.`, `${oSay}. تمّ الاختيار.`))]);
           }
-          state.picks[id] = [...picks]; save();
+          state.picks[id] = [...picks]; answering(); save();
         };
         box.append(pick, hear); grid.appendChild(box);
       });
       part.append(info, grid);
-      const choicesSeg = plainSeg('The choices are: ' + p.options.map(r => optSay(optOf(r))).join('. ') + '.');
+      const choicesSeg = plainSeg(tr('The choices are: ','الخيارات هي: ') + p.options.map(r => optSay(optOf(r))).join('. ') + '.');
       pSegs.push(segOf(info), choicesSeg);
       qSegs.push(segOf(info), choicesSeg);
     } else if (p.type === 'list'){
       p.items.forEach((it, ii) => {
         const id = `q${qKey(q)}${p.label||''}-${ii+1}`;
-        const { wrap } = answerBlock(id, it, p.rows || 2, `${p.text} answer ${it}`);
+        const { wrap } = answerBlock(id, it, p.rows || 2, `${p.text} ${tr('answer','إجابة')} ${it}`);
         part.appendChild(wrap);
       });
+    } else if (p.type === 'read'){
+      /* listen-only step: no answer box (practical exams are done in software) */
     } else {
       const id = `q${qKey(q)}${p.label||''}`;
-      const { wrap } = answerBlock(id, 'Your answer', p.rows || 2);
+      const { wrap } = answerBlock(id, tr('Your answer','إجابتك'), p.rows || 2);
+      if (p.words){   /* writing task: live word count, e.g. "words": [120, 160] */
+        const [lo, hi] = p.words;
+        const wc = document.createElement('div'); wc.className = 'wcount';
+        const ta = wrap.querySelector('textarea');
+        const count = () => (ta.value.trim().match(/\S+/g) || []).length;
+        const upd = () => { const n = count(); wc.textContent = `Words: ${n} (aim for ${lo} to ${hi})`; wc.classList.toggle('ok', n >= lo && n <= hi); };
+        upd(); setInterval(upd, 1000);
+        const cb = document.createElement('button'); cb.className = 'btn listen'; cb.innerHTML = '<span class="ic">🔢</span>Count my words';
+        cb.onclick = () => { const n = count(); speak([plainSeg(`You have ${n} ${n === 1 ? 'word' : 'words'}. Aim for ${lo} to ${hi} words.` + (n < lo ? ` You need about ${lo - n} more.` : n > hi ? ' That is a little too long.' : ' That is a good length.'))]); };
+        ta.after(wc); wrap.querySelector('.tools').appendChild(cb);
+      }
       part.appendChild(wrap);
     }
     pl.onclick = () => speak(pSegs);
@@ -542,14 +661,16 @@ function drawTimer(){
   $('#timer').classList.toggle('running', !!state.runStart);
   const b = $('#timerToggle');
   b.querySelector('.ic').textContent = state.runStart ? '⏸' : '▶';
-  b.querySelector('.lbl').textContent = state.runStart ? 'Pause' : (state.elapsed ? 'Resume' : 'Start');
+  b.querySelector('.lbl').textContent = state.runStart ? tr('Pause','إيقاف مؤقّت') : (state.elapsed ? tr('Resume','متابعة') : tr('Start','ابدأ'));
 }
+// the clock starts (or resumes) by itself as soon as the student answers anything
+function answering(){ if (!state.finished && !state.runStart && !EXAM.listenOnly) startTimer(); }
 function startTimer(){ if (!state.runStart){ state.runStart = Date.now(); save(); } drawTimer(); }
 function pauseTimer(){ if (state.runStart){ state.elapsed = elapsedNow(); state.runStart = null; save(); } drawTimer(); }
 $('#timerToggle').onclick = () => state.runStart ? pauseTimer() : startTimer();
-$('#timerReset').onclick = () => showModal('Reset the timer to zero?', [
-  ['Cancel', hideModal],
-  ['Reset', () => { state.elapsed = 0; state.runStart = null; save(); drawTimer(); hideModal(); }, 'primary']]);
+$('#timerReset').onclick = () => showModal(tr('Reset the timer to zero?','هل تريد إعادة المؤقّت إلى الصفر؟'), [
+  [tr('Cancel','إلغاء'), hideModal],
+  [tr('Reset','إعادة'), () => { state.elapsed = 0; state.runStart = null; save(); drawTimer(); hideModal(); }, 'primary']]);
 setInterval(drawTimer, 1000); drawTimer();
 
 /* ---------- modal ---------- */
@@ -579,6 +700,7 @@ function answerRows(){
   QS.forEach(q => q.parts.forEach(p => {
     const base = `q${qKey(q)}${p.label||''}`;
     const ref = `${qRef(q)}${p.label ? (p.disp || '('+p.label+')') : ''}`;
+    if (p.type === 'read') return;
     if (p.type === 'choice') rows.push({ ref, marks:p.marks, answer:(state.picks[base]||[]).join(', ') });
     else if (p.type === 'list') p.items.forEach((it,ii) => rows.push({ ref: ref + ' ' + it.replace(/:$/,''), marks: ii===0 ? p.marks : '', answer:(state.answers[`${base}-${ii+1}`]||'').trim() }));
     else rows.push({ ref, marks:p.marks, answer:(state.answers[base]||'').trim() });
@@ -589,18 +711,38 @@ function answerRows(){
 const hasContent = () => !!(state.finished || (state.name || '').trim()
   || Object.values(state.answers || {}).some(v => (v || '').trim())
   || Object.values(state.picks || {}).some(v => v && v.length));
+// "Finished" is what the Google Sheet script looks for, so an exam that was sent when its tab closed stays "Finished"
+// (and keeps updating if the student opens it again), with a note row so the teacher can see how it was sent.
+function payload(){
+  const answers = answerRows();
+  if (state.autoSubmitted && !state.finished) answers.unshift({ ref: tr('Submitted','طريقة التسليم'), marks: '', answer: tr('Automatically, when the exam tab was closed', 'تلقائيًا عند إغلاق صفحة الامتحان') });
+  return {
+    exam: EXAM.id, title: EXAM.title, year: EXAM.year, subject: EXAM.sheetSubject || EXAM.subject || '', sid: state.sid,
+    name: state.name || '', status: (state.finished || state.autoSubmitted) ? 'Finished' : 'In progress',
+    timeUsed: fmt(elapsedNow()), answers
+  };
+}
+const hasAnswers = () => Object.values(state.answers || {}).some(v => (v || '').trim()) || Object.values(state.picks || {}).some(v => v && v.length);
+/* closing the tab (or the browser) with answers in it submits the exam */
+window.addEventListener('pagehide', () => {
+  if (EXAM.listenOnly) return;
+  if (state.runStart){ state.elapsed = elapsedNow(); state.runStart = null; }   // the clock doesn't run while the page is closed
+  if (EXAM.submitUrl && !state.finished && hasAnswers()){
+    state.autoSubmitted = true;
+    const body = JSON.stringify(payload());
+    let sent = false;
+    try{ sent = navigator.sendBeacon(EXAM.submitUrl, new Blob([body], { type:'text/plain;charset=utf-8' })); }catch(e){}
+    if (!sent){ try{ fetch(EXAM.submitUrl, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body, keepalive:true }); }catch(e){} }
+  }
+  store.set(KEY, state);
+});
 async function syncNow(){
   if (!EXAM.submitUrl) return false;
   if (!hasContent()) return true;
   if (syncBusy){ syncAgain = true; return false; }
-  const payload = {
-    exam: EXAM.id, title: EXAM.title, year: EXAM.year, subject: EXAM.subject || '', sid: state.sid,
-    name: state.name || '', status: state.finished ? 'Finished' : 'In progress',
-    timeUsed: fmt(elapsedNow()), answers: answerRows()
-  };
-  const body = JSON.stringify(payload);
-  if (body === lastSent){ syncChip('ok', '✓ Saved'); return true; }
-  syncBusy = true; syncChip('', 'Saving…');
+  const body = JSON.stringify(payload());
+  if (body === lastSent){ syncChip('ok', tr('✓ Saved','✓ تمّ الحفظ')); return true; }
+  syncBusy = true; syncChip('', tr('Saving…','جارٍ الحفظ…'));
   let ok = false;
   try{
     const r = await fetch(EXAM.submitUrl, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body });
@@ -608,8 +750,8 @@ async function syncNow(){
     ok = r.ok && j.ok !== false;
   }catch(e){ ok = false; }
   syncBusy = false;
-  if (ok){ lastSent = body; syncChip('ok', '✓ Saved'); }
-  else { syncChip('bad', '⚠ Not saved — retrying'); queueSync(15000); }
+  if (ok){ lastSent = body; syncChip('ok', tr('✓ Saved','✓ تمّ الحفظ')); }
+  else { syncChip('bad', tr('⚠ Not saved — retrying','⚠ لم يُحفظ — نحاول مرة أخرى')); queueSync(15000); }
   if (syncAgain){ syncAgain = false; queueSync(500); }
   return ok;
 }
@@ -620,6 +762,7 @@ if (EXAM.submitUrl) queueSync(1000);
 function allFields(){
   const out = [];
   QS.forEach(q => q.parts.forEach(p => {
+    if (p.type === 'read') return;
     if (p.type === 'choice') out.push({ id:`q${qKey(q)}${p.label||''}`, choice:true });
     else if (p.type === 'list') p.items.forEach((_,ii)=>out.push({ id:`q${qKey(q)}${p.label||''}-${ii+1}` }));
     else out.push({ id:`q${qKey(q)}${p.label||''}` });
@@ -629,8 +772,9 @@ function allFields(){
 $('#finishBtn').onclick = () => {
   stopListening();
   const empty = allFields().filter(f => f.choice ? !(state.picks[f.id]||[]).length : !(state.answers[f.id]||'').trim()).length;
-  const msg = empty ? `You have ${empty} empty answer box${empty>1?'es':''}. Do you want to go back and check, or finish now?` : 'Are you sure you have finished?';
-  showModal(msg, [['Go back', hideModal], ['Yes, I have finished', () => { hideModal(); finish(); }, 'primary']]);
+  const msg = AR ? (empty ? `عندك ${empty === 1 ? 'مربع إجابة فارغ واحد' : empty === 2 ? 'مربعا إجابة فارغان' : empty + (empty <= 10 ? ' مربعات إجابة فارغة' : ' مربع إجابة فارغًا')}. هل تريد الرجوع للتأكد، أم إنهاء الامتحان الآن؟` : 'هل أنت متأكد أنك انتهيت؟')
+    : (empty ? `You have ${empty} empty answer box${empty>1?'es':''}. Do you want to go back and check, or finish now?` : 'Are you sure you have finished?');
+  showModal(msg, [[tr('Go back','رجوع'), hideModal], [tr('Yes, I have finished','نعم، انتهيت'), () => { hideModal(); finish(); }, 'primary']]);
 };
 
 function finish(){
@@ -639,57 +783,61 @@ function finish(){
   const r = $('#review');
   const used = fmt(elapsedNow());
   let h = `<header class="top rv"><img src="${document.querySelector('header.top img').src}" alt="" style="width:54px;height:54px">
-    <div><h1>${esc(EXAM.title)}</h1><div class="sub">Rawabi English Academy · ${esc(EXAM.dept || 'IT Department')} · Year ${EXAM.year}${EXAM.teacher ? ' · Teacher: ' + esc(EXAM.teacher) : ''}</div></div></header>
+    <div><h1>${esc(EXAM.title)}</h1><div class="sub">${tr('Rawabi English Academy','أكاديمية روابي الإنجليزية')} · ${esc(EXAM.dept || 'IT Department')}${EXAM.year ? ' · ' + tr('Year ','الصف ') + EXAM.year : ''}${EXAM.teacher ? ' · ' + tr('Teacher: ','المعلّم: ') + esc(EXAM.teacher) : ''}</div></div></header>
     <div class="rv"><table>
-      <tr><td><b>Student</b></td><td>${esc(state.name||'')}</td><td><b>Date</b></td><td>${esc(EXAM.date)}</td></tr>
-      <tr><td><b>Time used</b></td><td>${used}</td><td><b>Total</b></td><td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; / ${EXAM.total}</td></tr>
-      <tr><td colspan="4">Taken with a computer reader (text-to-speech) and voice recognition. Answers below were dictated by the student; spelling is the software's.</td></tr>
+      <tr><td><b>${tr('Student','الطالب')}</b></td><td>${esc(state.name||'')}</td><td><b>${tr('Date','التاريخ')}</b></td><td>${esc(EXAM.date||'')}</td></tr>
+      <tr><td><b>${tr('Time used','الوقت المستغرق')}</b></td><td>${used}</td><td><b>${tr('Total','المجموع')}</b></td><td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; / ${EXAM.total}</td></tr>
+      <tr><td colspan="4">${tr("Taken with a computer reader (text-to-speech) and voice recognition. Answers below were dictated by the student; spelling is the software's.", 'قُدّم الامتحان بمساعدة قارئ آلي (تحويل النص إلى كلام) والتعرّف على الصوت. الإجابات أدناه أملاها الطالب بصوته، والإملاء من البرنامج لا من الطالب.')}</td></tr>
     </table>
-    ${EXAM.submitUrl ? '<div class="sendnote wait noprint" id="sendNote">Sending your answers to your teacher…</div>' : ''}`;
+    ${EXAM.submitUrl ? '<div class="sendnote wait noprint" id="sendNote">' + tr('Sending your answers to your teacher…','جارٍ إرسال إجاباتك إلى معلّمك…') + '</div>' : ''}`;
   EXAM.questions.forEach(q => {
     if (!q.parts){ if (q.section) h += `<h2 style="font-size:1rem;margin:18px 0 0">${esc(q.section)}</h2>`; return; }
-    h += `<div class="rq"><div class="qt">${esc(q.heading || 'Question ' + q.n)}</div>`;
+    if (q.parts.every(p => p.type === 'read')) return;   // reading-text / reference cards have no answers
+    h += `<div class="rq"><div class="qt">${esc(q.heading || tr('Question ','السؤال ') + q.n)}</div>`;
     if (q.intro) h += `<div>${esc(q.intro)}</div>`;
     if (q.image) h += `<img class="qimg" src="${q.image}" alt="">`;
     if (q.lines) h += q.lines.map(l => `<div>${esc(optOf(l).text)}</div>`).join('');
     if (q.after) h += `<div>${esc(q.after)}</div>`;
+    if (q.passage) h += `<div style="color:#526274;font-style:italic">${tr('Reading text: ','النص: ')}${esc((q.passage.find(x=>x.title)||{}).title || tr('see the exam paper','انظر ورقة الامتحان'))} ${tr('(not reprinted)','(غير مكرّر هنا)')}</div>`;
     q.parts.forEach(p => {
+      if (p.type === 'read') return;
       h += `<div style="margin-top:6px">`;
       if (p.subintro) h += `<div>${esc(p.subintro)}</div>`;
       h += `<span class="mk">[${p.marks}] <span class="mbox">&nbsp;</span></span>${p.label?'<b>'+esc(p.disp||'('+p.label+')')+'</b> ':''}${esc(p.text)}`;
       const id = `q${qKey(q)}${p.label||''}`;
       if (p.type === 'choice'){
         const v = (state.picks[id]||[]);
-        h += `<div class="a ${v.length?'':'empty'}">${v.length ? 'Chose: ' + v.map(esc).join(', ') : 'No answer'}</div>`;
+        h += `<div class="a ${v.length?'':'empty'}">${v.length ? tr('Chose: ','الاختيار: ') + v.map(esc).join('، ') : tr('No answer','لا توجد إجابة')}</div>`;
       } else if (p.type === 'list'){
-        p.items.forEach((it,ii) => { const v=(state.answers[`${id}-${ii+1}`]||'').trim(); h += `<div class="a ${v?'':'empty'}"><b>${esc(it)}</b> ${v?esc(v):'No answer'}</div>`; });
+        p.items.forEach((it,ii) => { const v=(state.answers[`${id}-${ii+1}`]||'').trim(); h += `<div class="a ${v?'':'empty'}"><b>${esc(it)}</b> ${v?esc(v):tr('No answer','لا توجد إجابة')}</div>`; });
       } else {
-        const v=(state.answers[id]||'').trim(); h += `<div class="a ${v?'':'empty'}">${v?esc(v):'No answer'}</div>`;
+        const v=(state.answers[id]||'').trim(); h += `<div class="a ${v?'':'empty'}">${v?esc(v):tr('No answer','لا توجد إجابة')}</div>`;
+        if (p.words && v) h += `<div style="font-size:.8rem;color:#526274">${(v.match(/\S+/g)||[]).length} words (task asks for ${p.words[0]} to ${p.words[1]})</div>`;
       }
       h += `</div>`;
     });
     h += `</div>`;
   });
   h += `</div><div class="finish noprint" style="gap:10px;flex-wrap:wrap">
-    <button class="btn primary" onclick="window.print()"><span class="ic">🖨️</span>Print / Save as PDF</button>
-    <button class="btn" onclick="document.body.classList.remove('reviewing');window.scrollTo(0,0)"><span class="ic">↩️</span>Back to the exam</button>
-    <button class="btn" id="resetBtn"><span class="ic">🗑️</span>Clear all answers (teacher)</button></div>`;
+    <button class="btn primary" onclick="window.print()"><span class="ic">🖨️</span>${tr('Print / Save as PDF','طباعة / حفظ PDF')}</button>
+    <button class="btn" onclick="document.body.classList.remove('reviewing');window.scrollTo(0,0)"><span class="ic">↩️</span>${tr('Back to the exam','الرجوع إلى الامتحان')}</button>
+    <button class="btn" id="resetBtn"><span class="ic">🗑️</span>${tr('Clear all answers (teacher)','مسح كل الإجابات (للمعلّم)')}</button></div>`;
   r.innerHTML = h;
   document.body.classList.add('reviewing'); window.scrollTo(0,0);
-  speak([plainSeg('Well done. You have finished. Please tell your teacher.')]);
+  speak([plainSeg(tr('Well done. You have finished. Please tell your teacher.','أحسنت. لقد انتهيت. من فضلك أخبر معلّمك.'))]);
   if (EXAM.submitUrl) (async () => {
     clearTimeout(syncTimer); lastSent = '';
     let ok = await syncNow();
     for (let i = 0; !ok && i < 2; i++){ await new Promise(r => setTimeout(r, 3000)); ok = await syncNow(); }
     const n = document.getElementById('sendNote'); if (!n) return;
     n.className = 'sendnote noprint ' + (ok ? 'ok' : 'bad');
-    n.innerHTML = ok ? '✓ Your answers have been sent to your teacher.'
-      : '⚠ Your answers were not sent. Tell your teacher. <button class="btn small" id="retrySend">Try again</button>';
+    n.innerHTML = ok ? tr('✓ Your answers have been sent to your teacher.','✓ أُرسلت إجاباتك إلى معلّمك.')
+      : tr('⚠ Your answers were not sent. Tell your teacher. ','⚠ لم تُرسل إجاباتك. أخبر معلّمك. ') + '<button class="btn small" id="retrySend">' + tr('Try again','حاول مرة أخرى') + '</button>';
     const rb = document.getElementById('retrySend');
-    if (rb) rb.onclick = () => { lastSent=''; syncNow().then(ok2 => { if (ok2){ n.className='sendnote noprint ok'; n.textContent='✓ Your answers have been sent to your teacher.'; } }); };
+    if (rb) rb.onclick = () => { lastSent=''; syncNow().then(ok2 => { if (ok2){ n.className='sendnote noprint ok'; n.textContent=tr('✓ Your answers have been sent to your teacher.','✓ أُرسلت إجاباتك إلى معلّمك.'); } }); };
   })();
-  $('#resetBtn').onclick = () => showModal('Teacher: this clears every answer on this device so a new student can start.' + (EXAM.submitUrl ? ' Answers already sent to your Google Sheet are kept.' : ' Make sure you have saved the PDF first.'), [
-    ['Cancel', hideModal], ['Delete answers', () => { clearTimeout(syncTimer); try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); }, 'primary']]);
+  $('#resetBtn').onclick = () => showModal(tr('Teacher: this clears every answer on this device so a new student can start.','للمعلّم: هذا يمسح كل الإجابات على هذا الجهاز ليبدأ طالب جديد.') + (EXAM.submitUrl ? tr(' Answers already sent to your Google Sheet are kept.',' الإجابات التي أُرسلت إلى جدول Google تبقى محفوظة.') : tr(' Make sure you have saved the PDF first.',' تأكد أولًا من حفظ ملف PDF.')), [
+    [tr('Cancel','إلغاء'), hideModal], [tr('Delete answers','مسح الإجابات'), () => { clearTimeout(syncTimer); try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); }, 'primary']]);
 }
 if (state.finished) { /* reopened after finishing: stay on the exam so the teacher can review */ }
 </script>

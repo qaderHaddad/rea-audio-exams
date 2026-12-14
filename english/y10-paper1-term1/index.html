@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Audio Exam</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{
   /* Rawabi English Academy: navy #1B4164 + red #E21D39 (from the logo) */
@@ -81,6 +81,15 @@ header.top .sub{color:var(--muted);font-size:.8rem}
 .btn.primary{background:var(--red);color:#fff}
 .btn.primary:hover{background:var(--red-dark);border-color:transparent}
 .btn.small{min-height:40px;padding:4px 10px;font-size:.75rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn.loading .ic,.btn.speaking .ic{font-size:0!important}
+.btn.loading .ic::after{content:"";display:inline-block;width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+.btn.speaking .ic::after{content:"⏹";font-size:1.05rem}
+.btn.speaking{box-shadow:0 0 0 3px var(--hl)}
+.hear.loading{font-size:0!important}
+.hear.loading::after{content:"";display:inline-block;width:18px;height:18px;border:3px solid var(--navy);border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+.hear.speaking{background:var(--hl)!important}
+.voicehint{background:var(--navy-tint);border-radius:12px;padding:10px 14px;margin:12px 0;display:none;font-size:.85rem}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(226,29,57,.5)}50%{box-shadow:0 0 0 8px rgba(226,29,57,0)}}
 
 .ans{margin-top:10px}
@@ -140,6 +149,19 @@ body.reviewing #review{display:block}
   .wrap{max-width:none;padding:0}
 }
 @media (max-width:560px){ .bar .t{flex-basis:100%} }
+/* Arabic / right-to-left exams ("lang": "ar") */
+html[dir=rtl] body{font-family:"Noto Naskh Arabic","Geeza Pro","Tahoma","Arial",sans-serif;letter-spacing:0;word-spacing:.08em;line-height:1.9}
+html[dir=rtl] header.top .dept,html[dir=rtl] .passage .phead{letter-spacing:0;text-transform:none}
+html[dir=rtl] .plabel{margin-right:0;margin-left:.4em}
+html[dir=rtl] .help ol{padding-left:0;padding-right:1.3em}
+html[dir=rtl] .qlines{padding-left:0;padding-right:4px}
+html[dir=rtl] .opt button.pick{text-align:right}
+html[dir=rtl] .opt button.hear{border-left:0;border-right:2px solid var(--line)}
+html[dir=rtl] .rq .mk{float:left}
+html[dir=rtl] .mbox{margin-left:0;margin-right:6px}
+html[dir=rtl] textarea,html[dir=rtl] input{direction:rtl}
+.poem{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px;text-align:center}
+@media (max-width:640px){ .poem{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -147,12 +169,12 @@ body.reviewing #review{display:block}
 <div class="bar noprint">
   <div class="in">
     <div class="t" id="barTitle"></div>
-    <label class="ctl">Speed <input type="range" id="rate" min="0.6" max="1.4" step="0.1" value="0.9"></label>
-    <label class="ctl">Voice <select id="voice"></select></label>
+    <label class="ctl"><span id="lblSpeed">Speed</span> <input type="range" id="rate" min="0.6" max="1.4" step="0.1" value="0.9"></label>
+    <label class="ctl"><span id="lblVoice">Voice</span> <select id="voice"></select></label>
     <span class="ctl"><button class="btn small" id="smaller" aria-label="Smaller text">A−</button><button class="btn small" id="bigger" aria-label="Bigger text">A+</button></span>
-    <span class="timerbox"><span class="timer" id="timer" aria-live="off">⏱ 0:00</span><button class="btn small" id="timerToggle"><span class="ic">▶</span><span class="lbl">Start</span></button><button class="btn small" id="timerReset" aria-label="Reset timer"><span class="ic">↺</span>Reset</button></span>
+    <span class="timerbox"><span class="timer" id="timer" aria-live="off">⏱ 0:00</span><button class="btn small" id="timerToggle"><span class="ic">▶</span><span class="lbl">Start</span></button><button class="btn small" id="timerReset" aria-label="Reset timer"><span class="ic">↺</span><span class="lbl">Reset</span></button></span>
     <span class="sync" id="sync" hidden></span>
-    <button class="btn small" id="stopAll"><span class="ic">🔇</span>Stop sound</button>
+    <button class="btn small" id="stopAll"><span class="ic">🔇</span><span class="lbl">Stop sound</span></button>
   </div>
 </div>
 
@@ -167,26 +189,28 @@ body.reviewing #review{display:block}
   </header>
 
   <div class="warn" id="noMic"></div>
+  <div class="voicehint" id="voiceHint">🔊 <b>لقراءة أوضح وأكثر طبيعية:</b> افتح هذه الصفحة في متصفح <b>Microsoft Edge</b> واختر صوتًا ينتهي بكلمة «Natural» من قائمة «الصوت» في الأعلى.</div>
+  <div class="warn" id="noVoice"><b>لا يوجد صوت عربي للقراءة على هذا الجهاز.</b> افتح هذه الصفحة في متصفح <b>Microsoft Edge</b>، ففيه أصوات عربية جاهزة. على جهاز Mac يمكن استخدام <b>Safari</b> أو <b>Chrome</b> بعد تثبيت صوت عربي (مثل «ماجد») من إعدادات النظام ← تسهيلات الاستخدام ← المحتوى المنطوق.</div>
 
   <div class="card help">
     <div class="qhead"><h2 class="say" id="howTitle">How this exam works</h2>
-      <button class="btn listen" id="howListen"><span class="ic">🔊</span>Listen</button></div>
+      <button class="btn listen" id="howListen"><span class="ic">🔊</span><span class="lbl">Listen</span></button></div>
     <ol id="howList"></ol>
   </div>
 
   <div class="card">
     <div class="ans">
-      <div class="alabel">Your name</div>
+      <div class="alabel" id="nameLabel">Your name</div>
       <div class="namebox">
         <input id="studentName" autocomplete="off" placeholder="Name">
-        <button class="btn mic" data-mic="studentName"><span class="ic">🎤</span><span class="lbl">Say it</span></button>
+        <button class="btn mic" data-mic="studentName" id="nameMic"><span class="ic">🎤</span><span class="lbl">Say it</span></button>
       </div>
     </div>
   </div>
 
   <div id="questions"></div>
 
-  <div class="finish"><button class="btn primary" id="finishBtn"><span class="ic">✅</span>I have finished</button></div>
+  <div class="finish"><button class="btn primary" id="finishBtn"><span class="ic">✅</span><span class="lbl">I have finished</span></button></div>
 </div>
 
 <div class="wrap" id="review"></div>
@@ -200,6 +224,19 @@ body.reviewing #review{display:block}
 
 <script>
 const EXAM = {"id": "y10-eng-0511-p1-term1", "slug": "y10-paper1-term1", "title": "English as a Second Language (0511) Paper 1: Reading and Writing - Term One", "short": "Y10 English Paper 1 - Term One (audio version)", "subject": "English", "dept": "English Department", "year": "10", "duration": "2 hours", "total": 60, "date": "7 December 2026", "submitUrl": "https://script.google.com/macros/s/AKfycbyMJ_2gKQmIDvy9KWrKNDUWUa12XDZdYI444jdX6IUylLcMSrNU7L4e2BEjZ5cKdIP6/exec", "questions": [{"section": "Exercise 1: Cosplay (8 marks)"}, {"n": "E1", "key": "e1-text", "heading": "Exercise 1: Reading text", "intro": "Read the blog written by a teenager called Lana Bridges about her hobby, and then answer the questions.", "intro_say": "Listen to the blog written by a teenager called Lana Bridges about her hobby, and then answer the questions. You can listen to each paragraph again as many times as you want.", "passage": [{"title": "Cosplay, by Lana Bridges", "text": "I’m really into cosplay. If you haven’t heard of it, don’t worry, I’ll tell you all about it. After reading this, you might want to take up cosplay too!"}, {"text": "So, what exactly is cosplay? It’s when people dress up in costume to look like a character from a film, book or video game. The term ‘cosplay’ comes from two words, ‘costume’ and ‘play’, joined together. Although it wasn’t called cosplay then, it started in 1939, when fans wore costumes at the first ever world science-fiction conference. The name was actually created in 1984, by a Japanese man who had attended that conference. And since around 1990, there’s been a rapid growth in the number of people who, like me, enjoy cosplay. I’ve made so many friends since I took it up!"}, {"text": "Anyway, cosplay isn’t all about science fiction. Although I like that, fantasy is what I’d choose before anything else. There are also people who do historical cosplay – dressing up like eighteenth-century soldiers, for example, though that’s not really my thing. But whatever type of cosplay people are into, I’m sure they’ll all agree that they’ve gained confidence from doing it. I certainly have!"}, {"text": "These days there are cosplay competitions around the world, and even if you can’t attend them in person, they’re amazing to watch online or read about. There’s EuroCosplay, which I’ve been to in London; the Nordic Cosplay Championship, in Sweden; and the best known of all is the World Cosplay Summit, which takes place in Japan."}, {"text": "Some of the cosplay costumes I’ve seen are incredible, and can be really complicated. You don’t just need the right clothes, but also make-up, hairstyle, and various objects – like a particular ring or a wooden stick. Having to come up with some of my costumes means I’ve become much more creative! Since I took up cosplay, I’ve tried a wide range of characters, including an old man with a beard. What I’m preparing for now is a non-human role. I’ve got one in mind, but I generally keep my plans secret until my costume is ready! I really admire people who make their own costumes themselves. I do that more now that I’ve learned to sew, which I’m really proud of!"}, {"text": "If you look online, you’ll find lots of people selling cosplay costumes. Though it can be a good way to make money, I personally can’t imagine selling mine – I like the idea of reusing them. Professional cosplayers can earn lots of money too, promoting a particular event or product. Taking photographs at cosplay events is my plan. I’d charge people for them, so I’d be able to attend all the events and make a living at the same time!"}], "parts": [{"text": "Now answer Questions 1 to 6.", "marks": 0, "type": "read"}]}, {"n": 1, "parts": [{"text": "When was the term ‘cosplay’ invented?", "marks": 1, "type": "text"}]}, {"n": 2, "parts": [{"text": "What type of cosplay does Lana prefer?", "marks": 1, "type": "text"}]}, {"n": 3, "parts": [{"text": "What is the most famous cosplay contest called?", "marks": 1, "type": "text"}]}, {"n": 4, "parts": [{"text": "What type of character is Lana planning to be next in cosplay?", "marks": 1, "type": "text"}]}, {"n": 5, "parts": [{"text": "How would Lana like to make money from cosplay in the future?", "marks": 1, "type": "text"}]}, {"n": 6, "parts": [{"text": "How has Lana benefited from doing cosplay? Give three details.", "marks": 3, "type": "list", "items": ["Detail 1:", "Detail 2:", "Detail 3:"]}]}, {"section": "Exercise 2: Wild swimming (9 marks)"}, {"n": "E2", "key": "e2-text", "heading": "Exercise 2: Reading text", "intro": "Read the article about four people (A–D) who enjoy wild swimming. Then answer Questions 7(a)–(i).", "intro_say": "Listen to the article about four people, A to D, who enjoy wild swimming. Then answer Question 7, parts a to i. You can listen to each person again as many times as you want.", "passage": [{"title": "Wild swimming: Swimming outdoors in rivers, lakes and the sea", "head": "A   Conor", "head_say": "A. Conor.", "text": "Recently, I was looking through old photos of family summer holidays in Scotland – there were pictures of us all swimming in the clear blue sea, with the sun blazing overhead. I clearly remembered the freezing temperature of the water, which certainly isn’t the impression given by the images! I’ve always been a keen swimmer, though I admit that most of the year I go to the local sports centre where I can swim indoors. I’m definitely a seasonal wild swimmer – when it’s warm enough, I head to my local river for an evening swim. Without exception, I emerge feeling more positive than when I got in. Occasionally friends join me – I talk about it so much that they’ve come along to see for themselves what it’s like. I must admit though that it’s the occasions when I have only myself for company that I appreciate the most."}, {"head": "B   Emine", "head_say": "B. Emine.", "text": "Swimming is so good for you, both physically and mentally, whether you’re swimming indoors or out in nature. I live by the coast, and have a few favourite spots nearby for swimming. I tend not to reveal them though, as regular swimmers like me value our private places! I love swimming out from the beach, watching birds fly overhead. I try to go as often as I can – it’s only when it’s too windy that I’ll accept it’s not wise to swim in the sea. But otherwise, you’ll find me out there most times of the year, sometimes even in the winter months when the thought of getting into cold water isn’t the most appealing. If you’ve never tried it before, the trick is to get into the water slowly, let your body get used to it, and then warm up as quickly as possible when you get out."}, {"head": "C   Omar", "head_say": "C. Omar.", "text": "My first experience of wild swimming was in my teens. My friend and I were on a boat near an island, and although I’d never swum in the sea before, it was such a hot sunny day that I didn’t hesitate to jump in. Talking to my friend about it recently, I said I could almost imagine the wonderful cool water around me. What I had to be reminded of was my concern at the time about what creatures might have been in the deep water beneath me! That thought doesn’t bother me anymore, and I’ll happily swim in the sea whenever I have the chance. I swim indoors regularly too, but given the choice between fresh air and chemicals, I know which I’d go for. Sometimes I swim on my own; other times I meet up with a group to try a different location. I love finding new places!"}, {"head": "D   Ana", "head_say": "D. Ana.", "text": "I’m a member of a wild-swimming club – there are about twelve of us now, and we range in age from sixteen to over seventy! We meet up almost every week. I also have a blog about it, so if anyone wants to join us, they can find out where to go. Some people prefer to keep their favourite swimming places secret, but I’m a believer in sharing information with anyone else who’s interested. As far as I’m concerned, it doesn’t matter how cold or wet it is – I’ll turn up. There have been some occasions when I’ve been the only one there, and I admit that I’ll still go in on my own, though I’m well aware that’s not a good idea. Recently we were doing a coast swim, when a seal popped up right next to me. It was a magical moment, and not one I was expecting at all!"}], "parts": [{"text": "Now answer Question 7, parts (a) to (i).", "text_say": "Now answer Question 7, parts a to i.", "marks": 0, "type": "read"}]}, {"n": 7, "intro": "For each statement, choose the correct person: A (Conor), B (Emine), C (Omar) or D (Ana). Which person …", "intro_say": "For each statement, choose the correct person: A, Conor. B, Emine. C, Omar. Or D, Ana. Which person", "parts": [{"label": "a", "text": "suggests why wild swimming is better than swimming in a pool?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Conor"}, {"key": "B", "text": "Emine"}, {"key": "C", "text": "Omar"}, {"key": "D", "text": "Ana"}]}, {"label": "b", "text": "explains why they avoid saying where they swim?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Conor"}, {"key": "B", "text": "Emine"}, {"key": "C", "text": "Omar"}, {"key": "D", "text": "Ana"}]}, {"label": "c", "text": "says that they prefer to go wild swimming alone?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Conor"}, {"key": "B", "text": "Emine"}, {"key": "C", "text": "Omar"}, {"key": "D", "text": "Ana"}]}, {"label": "d", "text": "mentions that they were surprised to see some wildlife while swimming?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Conor"}, {"key": "B", "text": "Emine"}, {"key": "C", "text": "Omar"}, {"key": "D", "text": "Ana"}]}, {"label": "e", "text": "describes the effect that wild swimming has on their state of mind?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Conor"}, {"key": "B", "text": "Emine"}, {"key": "C", "text": "Omar"}, {"key": "D", "text": "Ana"}]}, {"label": "f", "text": "says that they will go wild swimming whatever the weather?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Conor"}, {"key": "B", "text": "Emine"}, {"key": "C", "text": "Omar"}, {"key": "D", "text": "Ana"}]}, {"label": "g", "text": "suggests that a memory of wild swimming might have been inaccurate?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Conor"}, {"key": "B", "text": "Emine"}, {"key": "C", "text": "Omar"}, {"key": "D", "text": "Ana"}]}, {"label": "h", "text": "gives some advice for people who are new to wild swimming?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Conor"}, {"key": "B", "text": "Emine"}, {"key": "C", "text": "Omar"}, {"key": "D", "text": "Ana"}]}, {"label": "i", "text": "suggests that they have done something risky when wild swimming?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "Conor"}, {"key": "B", "text": "Emine"}, {"key": "C", "text": "Omar"}, {"key": "D", "text": "Ana"}]}]}, {"section": "Exercise 3: Living walls (7 marks)"}, {"n": "E3", "key": "e3-text", "heading": "Exercise 3: Reading text", "intro": "Read the article about the trend in growing plants on the outside walls of buildings, and then complete the notes.", "intro_say": "Listen to the article about the trend in growing plants on the outside walls of buildings, and then complete the notes. You can listen to each paragraph again as many times as you want.", "passage": [{"title": "Living walls", "text": "Living walls, also known as vertical gardens, are becoming increasingly popular in cities all around the world, from Paris to Mexico City. It’s easy to see why this is the case – they bring nature into urban environments. You can find living walls on a wide range of buildings, including office blocks, hotels, libraries, cafés, hospitals and many more. However, it’s not just large organisations that are including living walls in the designs of their buildings. Many individuals are also starting to grow plants on the outside walls of their homes, although maybe on a smaller scale."}, {"text": "So why is there such a trend for these living walls? One possible explanation can be found by looking at scientific research. Recent studies have proven what many people already knew to be true – that being near green spaces can improve people’s mood. Whether that green space is a park, forest or living wall doesn’t really seem to matter. However, that being said, some people don’t realise that living walls require a lot of hard work to maintain. For this reason, many companies have started to employ professional gardeners to look after their living walls, as they would with an ordinary garden. It’s also worth mentioning that living walls can create mess, for example from leaves falling on the ground below. This is certainly worth bearing in mind for anyone who is thinking of installing a living wall."}, {"text": "An additional appeal of covering your walls with plants is the fact that living walls reduce heat loss. Of course, how well the living walls perform depends very much on aspects such as which direction they face, the climate, the plant type used and how much of the wall is covered. It’s worth pointing out, however, that living walls can be expensive and because of this, many people may be unable to afford to install them in the first place."}, {"text": "Living walls are particularly welcome in cities where air pollution levels are high. Over the years, cities have seen many of their green spaces gradually disappear, being replaced by housing or shops and offices. This, together with increased road traffic, and sometimes even air traffic, has left some cities with very poor air quality. Living walls make the surrounding air cleaner, which obviously benefits all residents."}, {"text": "When thinking about installing a living wall, it’s important to consider what kind of plants to grow on it. It’s definitely worth getting some advice before buying any. Some plants are very strong, so choosing the wrong ones for your living wall could result in damage to your property. You may also want to consider selecting plants you can eat. Many people love the fact that a living wall could provide a source of food."}, {"text": "Whatever your view on living walls, they seem to be an increasingly popular feature of modern cities around the world."}], "parts": [{"text": "Imagine you are going to give a talk about living walls to your classmates. Use words from the article to help you write some notes. Make short notes under each heading.", "marks": 0, "type": "read"}]}, {"n": 8, "parts": [{"text": "Reasons why living walls are popular. Give four notes.", "marks": 4, "type": "list", "items": ["Note 1:", "Note 2:", "Note 3:", "Note 4:"]}]}, {"n": 9, "parts": [{"text": "Disadvantages of living walls. Give three notes.", "marks": 3, "type": "list", "items": ["Note 1:", "Note 2:", "Note 3:"]}]}, {"section": "Exercise 4: A life in pottery (6 marks)"}, {"n": "E4", "key": "e4-text", "heading": "Exercise 4: Reading text", "intro": "Read the magazine article about a woman called Emma Campbell who makes pottery for a living, and then answer the questions.", "intro_say": "Listen to the magazine article about a woman called Emma Campbell who makes pottery for a living, and then answer the questions. The paragraphs are numbered, because some questions ask about a paragraph. You can listen to each paragraph again as many times as you want.", "passage": [{"title": "A life in pottery", "head": "Introduction", "text": "I recently had the pleasure of speaking to Emma Campbell, a pottery maker based in the south of England."}, {"head": "Paragraph 1", "head_say": "Paragraph 1.", "text": "Emma Campbell first got into pottery when she took up evening classes while living and working in London. She had done a degree in fine art at university; however, after finishing her studies, her first job was in the marketing department of a London business. Although she didn’t have much responsibility, she found it quite stressful. She had intended to work there only temporarily, but ended up staying for nearly ten years. During this time, her skills in pottery making grew, as did her passion for it, and she eventually left marketing to become a full-time pottery maker. While she admits that she was never suited to marketing, she realises that what she learned about branding, photography and digital marketing has actually been crucial to her pottery business."}, {"head": "Paragraph 2", "head_say": "Paragraph 2.", "text": "Emma describes her pottery as ‘functional ceramics’, which is pottery that has a use and is part of everyday life. Emma says her style is developing all the time. She never stops trying out new techniques and using new materials, and enjoys any ‘happy accidents’ that occur, even if they aren’t what she intended. However, attempting to recreate these and remember exactly what she did differently is something that Emma says is a challenge. It does mean, however, that every piece she makes has its own particular character."}, {"head": "Paragraph 3", "head_say": "Paragraph 3.", "text": "When asked what it’s like to work as a full-time pottery maker, Emma says she feels lucky to earn a living from something she loves doing. She enjoys the freedom of being self-employed, although confesses that she probably works more hours now than she ever did in her office job. That’s something she says friends and family don’t all appreciate. Emma feels they view pottery as more of a hobby than a career, particularly as she works from a shed in her garden. She says people often pop in for a coffee or to ask for favours, expecting her to always be available, which can be really frustrating."}, {"head": "Paragraph 4", "head_say": "Paragraph 4.", "text": "More and more people are taking up pottery at the moment, and I asked Emma what her thoughts were on this. She firmly believes it’s a reaction against the fast-paced world of technology in modern society. There is something wonderful about working directly with a natural material that really calms people and makes them happy. Making pottery can’t be rushed – it takes time. Not getting instant results like those we’ve come to expect from the internet and social media, for example, is something that many of us struggle with. Emma doesn’t deny that computers and digital technology play an incredible role in helping with creativity, but she strongly believes that taking part in crafts is essential for personal growth and development."}, {"head": "Paragraph 5 (final paragraph)", "head_say": "Paragraph 5. This is the final paragraph.", "text": "Of course I had to ask Emma about the popular TV competition ‘The Great Pottery Challenge’. She told me she’d avoided watching the show at first. She’d expected the focus to be on the competitors and their personal stories and relationships with each other rather than the pottery. After her friend finally persuaded her to watch an episode, Emma realised she’d misjudged the programme. She became a fan and actually applied for a place on the show. She was selected for an interview at the TV studio but didn’t make the final selection. Despite some initial disappointment, she said it was a bit of a relief as she’d been so nervous about being in front of the cameras. However, she said the whole experience gave her the boost of confidence she needed to start teaching pottery."}], "parts": [{"text": "For each question, choose the correct answer, A, B or C.", "marks": 0, "type": "read"}]}, {"n": 10, "parts": [{"text": "What does Emma say about her first job?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "It was supposed to be a long-term position."}, {"key": "B", "text": "It was an important role in the company."}, {"key": "C", "text": "It taught her some useful skills."}]}]}, {"n": 11, "parts": [{"text": "What does ‘happy accidents’ in paragraph 2 mean?", "text_say": "What does happy accidents, in paragraph 2, mean?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "mistakes that have unexpected results"}, {"key": "B", "text": "errors that spoil what has been produced"}, {"key": "C", "text": "failed experiments that are easy to learn from"}]}]}, {"n": 12, "parts": [{"text": "In paragraph 3, Emma mentions how some people …", "text_say": "In paragraph 3, Emma mentions how some people", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "envy her flexible working hours."}, {"key": "B", "text": "underestimate how demanding her job is."}, {"key": "C", "text": "suggest that she should work elsewhere."}]}]}, {"n": 13, "parts": [{"text": "What does Emma say about technology in paragraph 4?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "It makes people less patient."}, {"key": "B", "text": "It has limited benefit for artistic people."}, {"key": "C", "text": "It has little connection to the popularity of pottery."}]}]}, {"n": 14, "parts": [{"text": "In paragraph 5, the writer says: “Despite some initial disappointment, she said it was a bit of a relief.” What does ‘it’ refer to in this sentence?", "text_say": "In paragraph 5, the writer says: Despite some initial disappointment, she said it was a bit of a relief. What does the word it refer to in this sentence?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "being interviewed in a TV studio"}, {"key": "B", "text": "failing to make the final selection"}, {"key": "C", "text": "applying for a place on the show"}]}]}, {"n": 15, "parts": [{"text": "What do we learn about Emma in the final paragraph?", "marks": 1, "type": "choice", "pick": 1, "options": [{"key": "A", "text": "She sometimes doubts her own ability."}, {"key": "B", "text": "She’s easily influenced by others’ opinions."}, {"key": "C", "text": "She lacks a competitive spirit."}]}]}, {"section": "Exercise 5: Writing an email (15 marks)"}, {"n": 16, "intro": "You have decided to help at a sports event that will take place in your town next month. Write an email to a friend about this. In your email you should:", "lines": [{"text": "•  describe the sports event that you are going to help at", "say": "One. Describe the sports event that you are going to help at."}, {"text": "•  say why you decided to help at the sports event", "say": "Two. Say why you decided to help at the sports event."}, {"text": "•  explain what you will be doing at the sports event.", "say": "Three. Explain what you will be doing at the sports event."}], "after": "Write about 120 to 160 words. You will receive up to 6 marks for the content of your email, and up to 9 marks for the language used.", "parts": [{"text": "Write your email.", "text_say": "Write your email. You can press Count my words at any time to hear how many words you have.", "marks": 15, "type": "text", "rows": 14, "words": [120, 160]}]}, {"section": "Exercise 6: Writing a review (15 marks)"}, {"n": 17, "intro": "You recently bought a copy of a new magazine which is aimed at teenagers. You decide to review the magazine, and you will post the review on your school website. Here are some comments about the magazine from your friends:", "lines": [{"text": "“It’s quite expensive.”", "say": "Comment 1: It's quite expensive."}, {"text": "“I’d prefer longer articles.”", "say": "Comment 2: I'd prefer longer articles."}, {"text": "“There are some interesting topics.”", "say": "Comment 3: There are some interesting topics."}, {"text": "“I love the photos!”", "say": "Comment 4: I love the photos!"}], "after": "Now write a review of the new magazine. The comments above may give you some ideas, and you should also use some ideas of your own. Write about 120 to 160 words. You will receive up to 6 marks for the content of your review, and up to 9 marks for the language used.", "parts": [{"text": "Write your review.", "text_say": "Write your review. You can press Count my words at any time to hear how many words you have.", "marks": 15, "type": "text", "rows": 14, "words": [120, 160]}]}]};
+/* language: "lang": "ar" makes the whole page Arabic (right to left, Arabic voice and dictation) */
+const AR = EXAM.lang === 'ar';
+const tr = (en, ar) => AR ? ar : en;
+if (AR){
+  document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl';
+  const T = { lblSpeed:'السرعة', lblVoice:'الصوت', howTitle:'طريقة الامتحان', nameLabel:'اسمك' };
+  Object.entries(T).forEach(([id, t]) => { const e = document.getElementById(id); if (e) e.textContent = t; });
+  [['#timerReset','إعادة'],['#stopAll','أوقف الصوت'],['#howListen','استمع'],['#nameMic','تكلّم'],['#finishBtn','انتهيت']].forEach(([q,t]) => { document.querySelector(q + ' .lbl').textContent = t; });
+  document.getElementById('smaller').setAttribute('aria-label','تصغير الخط'); document.getElementById('bigger').setAttribute('aria-label','تكبير الخط');
+  document.getElementById('timerReset').setAttribute('aria-label','إعادة المؤقّت');
+  document.getElementById('studentName').placeholder = 'الاسم';
+  document.getElementById('nameMic').dataset.idle = 'تكلّم';
+}
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -214,7 +251,7 @@ if (!state.sid){ state.sid = newSid(); store.set(KEY, state); }
 if (state.started !== undefined){ delete state.started; }
 const save = () => { store.set(KEY, state); queueSync(); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const marksWord = m => m === 1 ? '1 mark' : m + ' marks';
+const marksWord = m => AR ? (m === 1 ? 'علامة واحدة' : m === 2 ? 'علامتان' : m <= 10 ? m + ' علامات' : m + ' علامة') : (m === 1 ? '1 mark' : m + ' marks');
 
 /* readable text: wraps each word in a span so we can highlight while reading */
 function readable(tag, text, cls, say){
@@ -239,45 +276,72 @@ const synth = window.speechSynthesis;
 let voices = [], speakToken = 0;
 function loadVoices(){
   if (!synth) return;
-  voices = synth.getVoices().filter(v => /^en/i.test(v.lang));
+  voices = synth.getVoices().filter(v => AR ? /^ar/i.test(v.lang) : /^en/i.test(v.lang));
   const sel = $('#voice'); const keep = store.get(KEY+':voice');
   sel.innerHTML = '';
   // prefer natural-sounding local voices
-  const rank = v => (/(UK|GB)/i.test(v.name+v.lang)?0:1) + (v.localService?0:2) + (/Google|Natural|Premium|Enhanced|Daniel|Serena|Samantha|Karen|Moira/i.test(v.name)?0:1);
+  const natural = v => /Online|Natural|Neural|Premium|Enhanced/i.test(v.name);
+  const rank = v => (natural(v) ? -4 : 0) + (AR ? 0 : (/(UK|GB)/i.test(v.name+v.lang)?0:1)) + (v.localService?0:2) + (/Google|Natural|Premium|Enhanced|Daniel|Serena|Samantha|Karen|Moira/i.test(v.name)?0:1);
   voices.sort((a,b)=>rank(a)-rank(b));
   voices.forEach((v,i) => { const o=document.createElement('option'); o.value=v.name; o.textContent=v.name.replace(/Microsoft |Google /,''); sel.appendChild(o); });
   if (keep && voices.some(v=>v.name===keep)) sel.value = keep;
+  if (AR){   // no Arabic voice on this computer: say so (this check runs again when voices finish loading)
+    if (voices.length) document.getElementById('noVoice').style.display = 'none';
+    // only robotic (non-neural) Arabic voices here: suggest Edge, whose Arabic voices sound natural
+    document.getElementById('voiceHint').style.display = voices.length && !voices.some(natural) ? 'block' : 'none';
+  }
 }
-if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; }
+if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; if (AR) setTimeout(() => { loadVoices(); if (!voices.length) document.getElementById('noVoice').style.display = 'block'; }, 2500); }
 $('#voice').onchange = e => store.set(KEY+':voice', e.target.value);
 
 function clearHL(){
   document.querySelectorAll('.reading').forEach(e=>e.classList.remove('reading'));
   document.querySelectorAll('.w.on').forEach(e=>e.classList.remove('on'));
 }
-function stopSpeaking(){ speakToken++; if (synth) synth.cancel(); clearHL(); }
+function stopSpeaking(){ speakToken++; if (synth) synth.cancel(); clearHL(); btnState(null); }
+/* Listen buttons: spinner while the voice loads, then a stop sign while it speaks; press again to stop */
+let pendingBtn = null, activeBtn = null, loadTimer = null;
+function btnState(b, st){
+  clearTimeout(loadTimer);
+  if (activeBtn && activeBtn !== b){ activeBtn.classList.remove('loading','speaking'); activeBtn.removeAttribute('aria-busy'); }
+  activeBtn = b;
+  if (!b) return;
+  b.classList.toggle('loading', st === 'loading'); b.classList.toggle('speaking', st === 'speaking');
+  if (st === 'loading'){ b.setAttribute('aria-busy','true'); loadTimer = setTimeout(() => { if (activeBtn === b && b.classList.contains('loading')) btnState(null); }, 10000); }
+  else b.removeAttribute('aria-busy');
+  if (!st){ b.classList.remove('loading','speaking'); activeBtn = null; }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.btn.listen, button.hear');
+  if (!b) return;
+  if (b === activeBtn){ e.stopImmediatePropagation(); e.preventDefault(); stopSpeaking(); return; }   // second press = stop
+  pendingBtn = b; setTimeout(() => { if (pendingBtn === b) pendingBtn = null; }, 0);
+}, true);
 
 /* speak a list of segments one after another */
 function speak(segs, onDone){
   if (!synth){ return; }
+  const btn = pendingBtn; pendingBtn = null;
   stopListening();
   stopSpeaking();
   const token = speakToken;
+  if (btn) btnState(btn, 'loading');
+  const done = () => { if (token === speakToken && btn) btnState(null); };
   const rate = parseFloat($('#rate').value);
   const voice = voices.find(v => v.name === $('#voice').value);
   let i = 0;
   const next = () => {
     if (token !== speakToken) return;
     clearHL();
-    if (i >= segs.length){ onDone && onDone(); return; }
+    if (i >= segs.length){ done(); onDone && onDone(); return; }
     const seg = segs[i++];
     if (!(seg.say || seg.text).trim()){ next(); return; }
     // long numbers (barcodes, product codes) are read digit by digit
     const sayText = seg.say || seg.text.replace(/\d{5,}/g, m => m.split('').join(' '));
     const sameText = sayText === seg.text;
     const u = new SpeechSynthesisUtterance(sayText);
-    u.rate = rate; if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
-    u.onstart = () => { if (seg.el){ seg.el.classList.add('reading'); seg.el.scrollIntoView({block:'nearest',behavior:'smooth'}); } };
+    u.rate = rate; if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = AR ? 'ar' : 'en-GB';
+    u.onstart = () => { if (token === speakToken && btn) btnState(btn, 'speaking'); if (seg.el){ seg.el.classList.add('reading'); seg.el.scrollIntoView({block:'nearest',behavior:'smooth'}); } };
     u.onboundary = e => {
       if (!sameText) return;
       if (e.name && e.name !== 'word') return;
@@ -298,13 +362,14 @@ const undoStack = {};   // undo stack per field
 
 if (!SR){
   const w = $('#noMic'); w.style.display='block';
-  w.innerHTML = '<b>Talking to type is not built into this browser.</b> Please open this file in <b>Google Chrome</b> or <b>Microsoft Edge</b>. On a Mac you can also click in an answer box and press the <b>🌐 / Fn key twice</b> to use Mac dictation.';
+  w.innerHTML = tr('<b>Talking to type is not built into this browser.</b> Please open this file in <b>Google Chrome</b> or <b>Microsoft Edge</b>. On a Mac you can also click in an answer box and press the <b>🌐 / Fn key twice</b> to use Mac dictation.',
+    '<b>الكتابة بالصوت غير متوفرة في هذا المتصفح.</b> افتح الصفحة في <b>Google Chrome</b> أو <b>Microsoft Edge</b>. على جهاز Mac يمكنك أيضًا الضغط في مربع الإجابة ثم الضغط على مفتاح <b>🌐 / Fn مرتين</b> لاستخدام الإملاء الصوتي.');
 }
 
 function getField(id){ return document.getElementById(id); }
 function setValue(id, val){
   const f = getField(id); f.value = val;
-  if (id === 'studentName') state.name = val; else state.answers[id] = val;
+  if (id === 'studentName') state.name = val; else { state.answers[id] = val; answering(); }
   save();
 }
 
@@ -316,7 +381,7 @@ function startListening(id, btn){
   undoStack[id] = undoStack[id] || [];
   undoStack[id].push(getField(id).value);
   rec = new SR();
-  rec.lang = 'en-GB'; rec.continuous = true; rec.interimResults = true;
+  rec.lang = AR ? (window._arLang || 'ar-PS') : 'en-GB'; rec.continuous = true; rec.interimResults = true;
   const interimEl = document.getElementById('int-' + id);
   rec.onresult = e => {
     let interim = '';
@@ -327,21 +392,22 @@ function startListening(id, btn){
         if (!t) continue;
         t = spokenPunctuation(t);
         const cur = getField(id).value;
-        const needCap = !cur.trim() || /[.!?]\s*$/.test(cur);
+        const needCap = !AR && (!cur.trim() || /[.!?]\s*$/.test(cur));
         if (needCap) t = t.charAt(0).toUpperCase() + t.slice(1);
-        const sep = cur && !/\s$/.test(cur) && !/^[.,!?]/.test(t) ? ' ' : '';
+        const sep = cur && !/\s$/.test(cur) && !/^[.,!?،؟]/.test(t) ? ' ' : '';
         setValue(id, cur + sep + t);
       } else interim += r[0].transcript;
     }
     if (interimEl) interimEl.textContent = interim ? '… ' + interim : '';
   };
   rec.onerror = e => {
+    if (AR && e.error === 'language-not-supported' && !window._arLang){ window._arLang = 'ar-JO'; return; }   // older browsers: fall back to Jordan Arabic
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
       recWanted = false;
-      showModal('The microphone is blocked. Ask your teacher to allow the microphone for this page, then try again.', [['OK', hideModal]]);
+      showModal(tr('The microphone is blocked. Ask your teacher to allow the microphone for this page, then try again.', 'الميكروفون مغلق. اطلب من معلّمك السماح باستخدام الميكروفون لهذه الصفحة، ثم حاول مرة أخرى.'), [[tr('OK','حسنًا'), hideModal]]);
     } else if (e.error === 'network'){
       recWanted = false;
-      showModal('Talking to type needs the internet in this browser. Ask your teacher to check the Wi-Fi.', [['OK', hideModal]]);
+      showModal(tr('Talking to type needs the internet in this browser. Ask your teacher to check the Wi-Fi.', 'الكتابة بالصوت تحتاج إلى الإنترنت. اطلب من معلّمك التأكد من اتصال الإنترنت.'), [[tr('OK','حسنًا'), hideModal]]);
     }
   };
   rec.onend = () => {
@@ -357,11 +423,13 @@ function stopListening(){
   if (recBtn) btnIdle(recBtn);
   rec = null; recField = null; recBtn = null;
 }
-function btnLive(b){ b.classList.add('live'); b.querySelector('.lbl').textContent = 'Stop talking'; b.querySelector('.ic').textContent='⏺'; }
-function btnIdle(b){ b.classList.remove('live'); b.querySelector('.lbl').textContent = b.dataset.idle || 'Say it'; b.querySelector('.ic').textContent='🎤'; }
+function btnLive(b){ b.classList.add('live'); b.querySelector('.lbl').textContent = tr('Stop talking','أوقف التسجيل'); b.querySelector('.ic').textContent='⏺'; }
+function btnIdle(b){ b.classList.remove('live'); b.querySelector('.lbl').textContent = b.dataset.idle || tr('Say it','تكلّم'); b.querySelector('.ic').textContent='🎤'; }
 
 /* simple spoken punctuation */
 function spokenPunctuation(t){
+  if (AR) return t.replace(/(^|\s)فاصلة(?=\s|$)/g, '،').replace(/(^|\s)علامة استفهام(?=\s|$)/g, '؟')
+                  .replace(/(^|\s)علامة تعجب(?=\s|$)/g, '!').replace(/(^|\s)نقطة(?=\s|$)/g, '.').replace(/\s*(^|\s)سطر جديد(?=\s|$)\s*/g, '\n');
   return t.replace(/\s*\b(full stop|period)\b/gi, '.')
           .replace(/\s*\bcomma\b/gi, ',')
           .replace(/\s*\bquestion mark\b/gi, '?')
@@ -378,17 +446,23 @@ document.addEventListener('click', e => {
 /* ---------- build the exam ---------- */
 $('#barTitle').textContent = EXAM.short;
 $('#title').textContent = EXAM.title;
-$('#dept').textContent = `Rawabi English Academy · ${EXAM.dept || 'IT Department'}`;
-$('#sub').textContent = [EXAM.subject, `Year ${EXAM.year}`, EXAM.duration, `${EXAM.total} marks`, EXAM.date, EXAM.teacher ? 'Teacher: ' + EXAM.teacher : ''].filter(Boolean).join(' · ');
+$('#dept').textContent = `${tr('Rawabi English Academy','أكاديمية روابي الإنجليزية')} · ${EXAM.dept || 'IT Department'}`;
+$('#sub').textContent = [EXAM.subject, EXAM.year ? tr(`Year ${EXAM.year}`, `الصف ${EXAM.year}`) : '', EXAM.duration, tr(`${EXAM.total} marks`, `${EXAM.total} علامة`), EXAM.date, EXAM.teacher ? tr('Teacher: ','المعلّم: ') + EXAM.teacher : ''].filter(Boolean).join(' · ');
 document.title = EXAM.short;
 
-const howSteps = EXAM.howSteps || [
+const howSteps = EXAM.howSteps || (AR ? [
+  'اضغط زرّ «استمع» الأزرق لتسمع السؤال. يمكنك الاستماع مرات كثيرة كما تريد.',
+  'اضغط زرّ «تكلّم» الأحمر، ثم قل إجابتك. ستظهر كلماتك في المربع.',
+  'اضغط «أوقف التسجيل» عندما تنتهي. ثم اضغط «استمع لإجابتي» لتتأكد منها.',
+  'إذا كانت كلمة خاطئة، اضغط «تراجع» ثم قلها مرة أخرى. يمكنك أيضًا أن تقول: فاصلة، أو نقطة.',
+  'عندما تجيب عن كل الأسئلة، اضغط «انتهيت» في أسفل الصفحة.'
+] : [
   'Press a blue Listen button to hear a question. You can listen as many times as you want.',
   'Press a red Say it button, then say your answer. Your words will appear in the box.',
   'Press Stop talking when you have finished. Then press Play my answer to check it.',
   'If a word is wrong, press Undo, then say it again. You can also say comma or full stop.',
   'When you have answered every question, press I have finished at the bottom.'
-];
+]);
 const howSegs = [segOf($('#howTitle'))];
 howSteps.forEach(s => { const li = readable('li', s); $('#howList').appendChild(li); howSegs.push(segOf(li)); });
 $('#howListen').onclick = () => speak(howSegs);
@@ -398,15 +472,15 @@ function answerBlock(id, label, rows, sayLabel){
   let labelEl = null;
   if (label){ labelEl = readable('div', label, 'alabel'); wrap.appendChild(labelEl); }
   const ta = document.createElement('textarea'); ta.id = id; ta.rows = rows;
-  ta.setAttribute('aria-label', sayLabel || label || 'Answer');
+  ta.setAttribute('aria-label', sayLabel || label || tr('Answer','الإجابة'));
   ta.value = state.answers[id] || '';
-  ta.oninput = () => { state.answers[id] = ta.value; save(); };
+  ta.oninput = () => { state.answers[id] = ta.value; answering(); save(); };
   wrap.appendChild(ta);
   const int = document.createElement('div'); int.className='interim'; int.id='int-'+id; wrap.appendChild(int);
   const tools = document.createElement('div'); tools.className = 'tools';
-  tools.innerHTML = `<button class="btn mic" data-mic="${id}" data-idle="Say it"><span class="ic">🎤</span><span class="lbl">Say it</span></button>
-    <button class="btn listen" data-play="${id}"><span class="ic">▶️</span>Play my answer</button>
-    <button class="btn" data-undo="${id}"><span class="ic">↩️</span>Undo</button>`;
+  tools.innerHTML = `<button class="btn mic" data-mic="${id}" data-idle="${tr('Say it','تكلّم')}"><span class="ic">🎤</span><span class="lbl">${tr('Say it','تكلّم')}</span></button>
+    <button class="btn listen" data-play="${id}"><span class="ic">▶️</span>${tr('Play my answer','استمع لإجابتي')}</button>
+    <button class="btn" data-undo="${id}"><span class="ic">↩️</span>${tr('Undo','تراجع')}</button>`;
   wrap.appendChild(tools);
   return { wrap, labelEl };
 }
@@ -416,14 +490,14 @@ document.addEventListener('click', e => {
   if (p){
     const ta = getField(p.dataset.play);
     const v = ta.value.trim();
-    speak([{ el:ta, text: v || 'This answer is empty.', words:[] }]);
+    speak([{ el:ta, text: v || tr('This answer is empty.','هذا المربع فارغ.'), words:[] }]);
   }
   const u = e.target.closest('[data-undo]');
   if (u){
     const id = u.dataset.undo; const h = undoStack[id];
     if (recField === id) stopListening();
-    if (h && h.length){ setValue(id, h.pop()); speak([plainSeg('Undone.')]); }
-    else { setValue(id, ''); speak([plainSeg('The box is now empty.')]); }
+    if (h && h.length){ setValue(id, h.pop()); speak([plainSeg(tr('Undone.','تمّ التراجع.'))]); }
+    else { setValue(id, ''); speak([plainSeg(tr('The box is now empty.','أصبح المربع فارغًا.'))]); }
   }
 });
 
@@ -443,9 +517,9 @@ EXAM.questions.forEach((q, qi) => {
   if (!q.parts){ if (q.section){ const s = readable('h2', q.section, 'section'); Q.appendChild(s); s.onclick = () => speak([segOf(s)]); } return; }
   const card = document.createElement('section'); card.className = 'card qcard';
   const head = document.createElement('div'); head.className = 'qhead';
-  const h2 = readable('h2', q.heading || `Question ${q.n}`, null, q.heading_say);
+  const h2 = readable('h2', q.heading || tr(`Question ${q.n}`, `السؤال ${q.n}`), null, q.heading_say);
   const qTotal = q.parts.reduce((a,p)=>a+p.marks,0);
-  const lb = document.createElement('button'); lb.className = 'btn listen'; lb.innerHTML = '<span class="ic">🔊</span>Listen to the whole question';
+  const lb = document.createElement('button'); lb.className = 'btn listen'; lb.innerHTML = '<span class="ic">🔊</span>' + tr('Listen to the whole question','استمع إلى السؤال كاملًا');
   head.append(h2, lb);
   card.appendChild(head);
   const qSegs = [segOf(h2)];
@@ -457,7 +531,7 @@ EXAM.questions.forEach((q, qi) => {
     if (q.image_say){ const d = readable('div', q.image_text || q.image_say, 'imgdesc', q.image_text ? q.image_say : undefined); card.appendChild(d); introSegs.push(segOf(d)); }
   }
   if (q.lines){
-    const box = document.createElement('div'); box.className = 'qlines';
+    const box = document.createElement('div'); box.className = 'qlines' + (q.poem ? ' poem' : '');
     q.lines.forEach(l => { const o = optOf(l); const el = readable('div', o.text, 'qline', o.say); box.appendChild(el); introSegs.push(segOf(el)); });
     card.appendChild(box);
   }
@@ -472,7 +546,7 @@ EXAM.questions.forEach((q, qi) => {
       const segs = [];
       if (pg.head){ const h = readable('div', pg.head, 'phead', pg.head_say); col.appendChild(h); segs.push(segOf(h)); }
       const el = readable('div', pg.text, null, pg.say); col.appendChild(el); segs.push(segOf(el));
-      const b = document.createElement('button'); b.className = 'btn listen small'; b.innerHTML = '<span class="ic">🔊</span>Listen';
+      const b = document.createElement('button'); b.className = 'btn listen small'; b.innerHTML = '<span class="ic">🔊</span>' + tr('Listen','استمع');
       b.onclick = () => speak(segs);
       row.append(col, b); box.appendChild(row); qSegs.push(...segs);
     });
@@ -491,19 +565,25 @@ EXAM.questions.forEach((q, qi) => {
     const lead = p.label ? (p.disp || `(${p.label})`) + ' ' : '';
     const txt = readable('div', lead + p.text, null, p.text_say ? lead + p.text_say : undefined);
     const mk = document.createElement('span'); mk.className='marks'; mk.textContent = p.marks ? `[${p.marks}]` : '';
-    const pl = document.createElement('button'); pl.className='btn listen small'; pl.innerHTML='<span class="ic">🔊</span>Listen';
+    const pl = document.createElement('button'); pl.className='btn listen small'; pl.innerHTML='<span class="ic">🔊</span>' + tr('Listen','استمع');
     const left = document.createElement('div'); left.style.flex='1 1 300px'; left.appendChild(txt);
     line.append(left, mk, pl);
     part.appendChild(line);
+    if (p.spell){
+      const sb = document.createElement('button'); sb.className = 'btn listen small'; sb.style.marginTop = '6px';
+      sb.innerHTML = '<span class="ic">🔤</span>' + (p.spell_label || tr('Spell it out','تهجئة الجملة حرفًا حرفًا'));
+      sb.onclick = () => speak([plainSeg(p.spell)]);
+      part.appendChild(sb);
+    }
     const txtSeg = segOf(txt);
-    const markSeg = plainSeg(p.marks ? `This part is worth ${marksWord(p.marks)}.` : '');
+    const markSeg = plainSeg(p.marks ? tr(`This part is worth ${marksWord(p.marks)}.`, `لهذا الجزء ${marksWord(p.marks)}.`) : '');
     if (p.marks){ pSegs.push(txtSeg, markSeg); qSegs.push(txtSeg, markSeg); } else { pSegs.push(txtSeg); qSegs.push(txtSeg); }
 
     if (p.type === 'choice'){
       const id = `q${qKey(q)}${p.label||''}`;
       const picks = new Set(state.picks[id] || []);
       const grid = document.createElement('div'); grid.className = 'opts' + (p.options.some(r => optLabel(optOf(r)).length > 16) ? ' wide' : '');
-      const info = readable('div', `Choose ${p.pick === 1 ? '1 answer' : p.pick}. Press an answer to choose it. Press it again to un-choose it.`, 'pickinfo');
+      const info = readable('div', tr(`Choose ${p.pick === 1 ? '1 answer' : p.pick}. Press an answer to choose it. Press it again to un-choose it.`, `اختر ${p.pick === 1 ? 'إجابة واحدة' : p.pick}. اضغط على الإجابة لتختارها، واضغطها مرة أخرى لتلغي اختيارها.`), 'pickinfo');
       const optSegs = [];
       p.options.forEach((raw, oi) => {
         const opt = optOf(raw), o = optLabel(opt), oSay = optSay(opt);
@@ -511,35 +591,35 @@ EXAM.questions.forEach((q, qi) => {
         const pick = document.createElement('button'); pick.className='pick';
         if (opt.key){ const k = document.createElement('b'); k.className = 'key'; k.textContent = opt.key; pick.append(k, document.createTextNode(' ' + opt.text)); }
         else pick.textContent = o;
-        const hear = document.createElement('button'); hear.className='hear'; hear.textContent='🔊'; hear.setAttribute('aria-label','Listen to option ' + (opt.key || o));
+        const hear = document.createElement('button'); hear.className='hear'; hear.textContent='🔊'; hear.setAttribute('aria-label', tr('Listen to option ','استمع إلى الخيار ') + (opt.key || o));
         box._seg = { el:box, text:o, words:[], say:oSay };
         optSegs.push(box._seg);
         hear.onclick = () => speak([box._seg]);
         pick.onclick = () => {
-          if (picks.has(o)){ picks.delete(o); box.classList.remove('sel'); speak([plainSeg(`${oSay}. Not chosen.`)]); }
+          if (picks.has(o)){ picks.delete(o); box.classList.remove('sel'); speak([plainSeg(tr(`${oSay}. Not chosen.`, `${oSay}. أُلغي الاختيار.`))]); }
           else {
-            if (picks.size >= p.pick){ speak([plainSeg(`You have already chosen ${p.pick}. Press one of them again to un-choose it first.`)]); return; }
-            picks.add(o); box.classList.add('sel'); speak([plainSeg(`${oSay}. Chosen. You have chosen ${picks.size} of ${p.pick}.`)]);
+            if (picks.size >= p.pick){ speak([plainSeg(tr(`You have already chosen ${p.pick}. Press one of them again to un-choose it first.`, `لقد اخترت ${p.pick} من قبل. اضغط على اختيارك مرة أخرى لتلغيه أولًا.`))]); return; }
+            picks.add(o); box.classList.add('sel'); speak([plainSeg(tr(`${oSay}. Chosen. You have chosen ${picks.size} of ${p.pick}.`, `${oSay}. تمّ الاختيار.`))]);
           }
-          state.picks[id] = [...picks]; save();
+          state.picks[id] = [...picks]; answering(); save();
         };
         box.append(pick, hear); grid.appendChild(box);
       });
       part.append(info, grid);
-      const choicesSeg = plainSeg('The choices are: ' + p.options.map(r => optSay(optOf(r))).join('. ') + '.');
+      const choicesSeg = plainSeg(tr('The choices are: ','الخيارات هي: ') + p.options.map(r => optSay(optOf(r))).join('. ') + '.');
       pSegs.push(segOf(info), choicesSeg);
       qSegs.push(segOf(info), choicesSeg);
     } else if (p.type === 'list'){
       p.items.forEach((it, ii) => {
         const id = `q${qKey(q)}${p.label||''}-${ii+1}`;
-        const { wrap } = answerBlock(id, it, p.rows || 2, `${p.text} answer ${it}`);
+        const { wrap } = answerBlock(id, it, p.rows || 2, `${p.text} ${tr('answer','إجابة')} ${it}`);
         part.appendChild(wrap);
       });
     } else if (p.type === 'read'){
       /* listen-only step: no answer box (practical exams are done in software) */
     } else {
       const id = `q${qKey(q)}${p.label||''}`;
-      const { wrap } = answerBlock(id, 'Your answer', p.rows || 2);
+      const { wrap } = answerBlock(id, tr('Your answer','إجابتك'), p.rows || 2);
       if (p.words){   /* writing task: live word count, e.g. "words": [120, 160] */
         const [lo, hi] = p.words;
         const wc = document.createElement('div'); wc.className = 'wcount';
@@ -581,14 +661,16 @@ function drawTimer(){
   $('#timer').classList.toggle('running', !!state.runStart);
   const b = $('#timerToggle');
   b.querySelector('.ic').textContent = state.runStart ? '⏸' : '▶';
-  b.querySelector('.lbl').textContent = state.runStart ? 'Pause' : (state.elapsed ? 'Resume' : 'Start');
+  b.querySelector('.lbl').textContent = state.runStart ? tr('Pause','إيقاف مؤقّت') : (state.elapsed ? tr('Resume','متابعة') : tr('Start','ابدأ'));
 }
+// the clock starts (or resumes) by itself as soon as the student answers anything
+function answering(){ if (!state.finished && !state.runStart && !EXAM.listenOnly) startTimer(); }
 function startTimer(){ if (!state.runStart){ state.runStart = Date.now(); save(); } drawTimer(); }
 function pauseTimer(){ if (state.runStart){ state.elapsed = elapsedNow(); state.runStart = null; save(); } drawTimer(); }
 $('#timerToggle').onclick = () => state.runStart ? pauseTimer() : startTimer();
-$('#timerReset').onclick = () => showModal('Reset the timer to zero?', [
-  ['Cancel', hideModal],
-  ['Reset', () => { state.elapsed = 0; state.runStart = null; save(); drawTimer(); hideModal(); }, 'primary']]);
+$('#timerReset').onclick = () => showModal(tr('Reset the timer to zero?','هل تريد إعادة المؤقّت إلى الصفر؟'), [
+  [tr('Cancel','إلغاء'), hideModal],
+  [tr('Reset','إعادة'), () => { state.elapsed = 0; state.runStart = null; save(); drawTimer(); hideModal(); }, 'primary']]);
 setInterval(drawTimer, 1000); drawTimer();
 
 /* ---------- modal ---------- */
@@ -629,18 +711,38 @@ function answerRows(){
 const hasContent = () => !!(state.finished || (state.name || '').trim()
   || Object.values(state.answers || {}).some(v => (v || '').trim())
   || Object.values(state.picks || {}).some(v => v && v.length));
+// "Finished" is what the Google Sheet script looks for, so an exam that was sent when its tab closed stays "Finished"
+// (and keeps updating if the student opens it again), with a note row so the teacher can see how it was sent.
+function payload(){
+  const answers = answerRows();
+  if (state.autoSubmitted && !state.finished) answers.unshift({ ref: tr('Submitted','طريقة التسليم'), marks: '', answer: tr('Automatically, when the exam tab was closed', 'تلقائيًا عند إغلاق صفحة الامتحان') });
+  return {
+    exam: EXAM.id, title: EXAM.title, year: EXAM.year, subject: EXAM.sheetSubject || EXAM.subject || '', sid: state.sid,
+    name: state.name || '', status: (state.finished || state.autoSubmitted) ? 'Finished' : 'In progress',
+    timeUsed: fmt(elapsedNow()), answers
+  };
+}
+const hasAnswers = () => Object.values(state.answers || {}).some(v => (v || '').trim()) || Object.values(state.picks || {}).some(v => v && v.length);
+/* closing the tab (or the browser) with answers in it submits the exam */
+window.addEventListener('pagehide', () => {
+  if (EXAM.listenOnly) return;
+  if (state.runStart){ state.elapsed = elapsedNow(); state.runStart = null; }   // the clock doesn't run while the page is closed
+  if (EXAM.submitUrl && !state.finished && hasAnswers()){
+    state.autoSubmitted = true;
+    const body = JSON.stringify(payload());
+    let sent = false;
+    try{ sent = navigator.sendBeacon(EXAM.submitUrl, new Blob([body], { type:'text/plain;charset=utf-8' })); }catch(e){}
+    if (!sent){ try{ fetch(EXAM.submitUrl, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body, keepalive:true }); }catch(e){} }
+  }
+  store.set(KEY, state);
+});
 async function syncNow(){
   if (!EXAM.submitUrl) return false;
   if (!hasContent()) return true;
   if (syncBusy){ syncAgain = true; return false; }
-  const payload = {
-    exam: EXAM.id, title: EXAM.title, year: EXAM.year, subject: EXAM.subject || '', sid: state.sid,
-    name: state.name || '', status: state.finished ? 'Finished' : 'In progress',
-    timeUsed: fmt(elapsedNow()), answers: answerRows()
-  };
-  const body = JSON.stringify(payload);
-  if (body === lastSent){ syncChip('ok', '✓ Saved'); return true; }
-  syncBusy = true; syncChip('', 'Saving…');
+  const body = JSON.stringify(payload());
+  if (body === lastSent){ syncChip('ok', tr('✓ Saved','✓ تمّ الحفظ')); return true; }
+  syncBusy = true; syncChip('', tr('Saving…','جارٍ الحفظ…'));
   let ok = false;
   try{
     const r = await fetch(EXAM.submitUrl, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body });
@@ -648,8 +750,8 @@ async function syncNow(){
     ok = r.ok && j.ok !== false;
   }catch(e){ ok = false; }
   syncBusy = false;
-  if (ok){ lastSent = body; syncChip('ok', '✓ Saved'); }
-  else { syncChip('bad', '⚠ Not saved — retrying'); queueSync(15000); }
+  if (ok){ lastSent = body; syncChip('ok', tr('✓ Saved','✓ تمّ الحفظ')); }
+  else { syncChip('bad', tr('⚠ Not saved — retrying','⚠ لم يُحفظ — نحاول مرة أخرى')); queueSync(15000); }
   if (syncAgain){ syncAgain = false; queueSync(500); }
   return ok;
 }
@@ -670,8 +772,9 @@ function allFields(){
 $('#finishBtn').onclick = () => {
   stopListening();
   const empty = allFields().filter(f => f.choice ? !(state.picks[f.id]||[]).length : !(state.answers[f.id]||'').trim()).length;
-  const msg = empty ? `You have ${empty} empty answer box${empty>1?'es':''}. Do you want to go back and check, or finish now?` : 'Are you sure you have finished?';
-  showModal(msg, [['Go back', hideModal], ['Yes, I have finished', () => { hideModal(); finish(); }, 'primary']]);
+  const msg = AR ? (empty ? `عندك ${empty === 1 ? 'مربع إجابة فارغ واحد' : empty === 2 ? 'مربعا إجابة فارغان' : empty + (empty <= 10 ? ' مربعات إجابة فارغة' : ' مربع إجابة فارغًا')}. هل تريد الرجوع للتأكد، أم إنهاء الامتحان الآن؟` : 'هل أنت متأكد أنك انتهيت؟')
+    : (empty ? `You have ${empty} empty answer box${empty>1?'es':''}. Do you want to go back and check, or finish now?` : 'Are you sure you have finished?');
+  showModal(msg, [[tr('Go back','رجوع'), hideModal], [tr('Yes, I have finished','نعم، انتهيت'), () => { hideModal(); finish(); }, 'primary']]);
 };
 
 function finish(){
@@ -680,22 +783,22 @@ function finish(){
   const r = $('#review');
   const used = fmt(elapsedNow());
   let h = `<header class="top rv"><img src="${document.querySelector('header.top img').src}" alt="" style="width:54px;height:54px">
-    <div><h1>${esc(EXAM.title)}</h1><div class="sub">Rawabi English Academy · ${esc(EXAM.dept || 'IT Department')} · Year ${EXAM.year}${EXAM.teacher ? ' · Teacher: ' + esc(EXAM.teacher) : ''}</div></div></header>
+    <div><h1>${esc(EXAM.title)}</h1><div class="sub">${tr('Rawabi English Academy','أكاديمية روابي الإنجليزية')} · ${esc(EXAM.dept || 'IT Department')}${EXAM.year ? ' · ' + tr('Year ','الصف ') + EXAM.year : ''}${EXAM.teacher ? ' · ' + tr('Teacher: ','المعلّم: ') + esc(EXAM.teacher) : ''}</div></div></header>
     <div class="rv"><table>
-      <tr><td><b>Student</b></td><td>${esc(state.name||'')}</td><td><b>Date</b></td><td>${esc(EXAM.date)}</td></tr>
-      <tr><td><b>Time used</b></td><td>${used}</td><td><b>Total</b></td><td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; / ${EXAM.total}</td></tr>
-      <tr><td colspan="4">Taken with a computer reader (text-to-speech) and voice recognition. Answers below were dictated by the student; spelling is the software's.</td></tr>
+      <tr><td><b>${tr('Student','الطالب')}</b></td><td>${esc(state.name||'')}</td><td><b>${tr('Date','التاريخ')}</b></td><td>${esc(EXAM.date||'')}</td></tr>
+      <tr><td><b>${tr('Time used','الوقت المستغرق')}</b></td><td>${used}</td><td><b>${tr('Total','المجموع')}</b></td><td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; / ${EXAM.total}</td></tr>
+      <tr><td colspan="4">${tr("Taken with a computer reader (text-to-speech) and voice recognition. Answers below were dictated by the student; spelling is the software's.", 'قُدّم الامتحان بمساعدة قارئ آلي (تحويل النص إلى كلام) والتعرّف على الصوت. الإجابات أدناه أملاها الطالب بصوته، والإملاء من البرنامج لا من الطالب.')}</td></tr>
     </table>
-    ${EXAM.submitUrl ? '<div class="sendnote wait noprint" id="sendNote">Sending your answers to your teacher…</div>' : ''}`;
+    ${EXAM.submitUrl ? '<div class="sendnote wait noprint" id="sendNote">' + tr('Sending your answers to your teacher…','جارٍ إرسال إجاباتك إلى معلّمك…') + '</div>' : ''}`;
   EXAM.questions.forEach(q => {
     if (!q.parts){ if (q.section) h += `<h2 style="font-size:1rem;margin:18px 0 0">${esc(q.section)}</h2>`; return; }
     if (q.parts.every(p => p.type === 'read')) return;   // reading-text / reference cards have no answers
-    h += `<div class="rq"><div class="qt">${esc(q.heading || 'Question ' + q.n)}</div>`;
+    h += `<div class="rq"><div class="qt">${esc(q.heading || tr('Question ','السؤال ') + q.n)}</div>`;
     if (q.intro) h += `<div>${esc(q.intro)}</div>`;
     if (q.image) h += `<img class="qimg" src="${q.image}" alt="">`;
     if (q.lines) h += q.lines.map(l => `<div>${esc(optOf(l).text)}</div>`).join('');
     if (q.after) h += `<div>${esc(q.after)}</div>`;
-    if (q.passage) h += `<div style="color:#526274;font-style:italic">Reading text: ${esc((q.passage.find(x=>x.title)||{}).title || 'see the exam paper')} (not reprinted)</div>`;
+    if (q.passage) h += `<div style="color:#526274;font-style:italic">${tr('Reading text: ','النص: ')}${esc((q.passage.find(x=>x.title)||{}).title || tr('see the exam paper','انظر ورقة الامتحان'))} ${tr('(not reprinted)','(غير مكرّر هنا)')}</div>`;
     q.parts.forEach(p => {
       if (p.type === 'read') return;
       h += `<div style="margin-top:6px">`;
@@ -704,11 +807,11 @@ function finish(){
       const id = `q${qKey(q)}${p.label||''}`;
       if (p.type === 'choice'){
         const v = (state.picks[id]||[]);
-        h += `<div class="a ${v.length?'':'empty'}">${v.length ? 'Chose: ' + v.map(esc).join(', ') : 'No answer'}</div>`;
+        h += `<div class="a ${v.length?'':'empty'}">${v.length ? tr('Chose: ','الاختيار: ') + v.map(esc).join('، ') : tr('No answer','لا توجد إجابة')}</div>`;
       } else if (p.type === 'list'){
-        p.items.forEach((it,ii) => { const v=(state.answers[`${id}-${ii+1}`]||'').trim(); h += `<div class="a ${v?'':'empty'}"><b>${esc(it)}</b> ${v?esc(v):'No answer'}</div>`; });
+        p.items.forEach((it,ii) => { const v=(state.answers[`${id}-${ii+1}`]||'').trim(); h += `<div class="a ${v?'':'empty'}"><b>${esc(it)}</b> ${v?esc(v):tr('No answer','لا توجد إجابة')}</div>`; });
       } else {
-        const v=(state.answers[id]||'').trim(); h += `<div class="a ${v?'':'empty'}">${v?esc(v):'No answer'}</div>`;
+        const v=(state.answers[id]||'').trim(); h += `<div class="a ${v?'':'empty'}">${v?esc(v):tr('No answer','لا توجد إجابة')}</div>`;
         if (p.words && v) h += `<div style="font-size:.8rem;color:#526274">${(v.match(/\S+/g)||[]).length} words (task asks for ${p.words[0]} to ${p.words[1]})</div>`;
       }
       h += `</div>`;
@@ -716,25 +819,25 @@ function finish(){
     h += `</div>`;
   });
   h += `</div><div class="finish noprint" style="gap:10px;flex-wrap:wrap">
-    <button class="btn primary" onclick="window.print()"><span class="ic">🖨️</span>Print / Save as PDF</button>
-    <button class="btn" onclick="document.body.classList.remove('reviewing');window.scrollTo(0,0)"><span class="ic">↩️</span>Back to the exam</button>
-    <button class="btn" id="resetBtn"><span class="ic">🗑️</span>Clear all answers (teacher)</button></div>`;
+    <button class="btn primary" onclick="window.print()"><span class="ic">🖨️</span>${tr('Print / Save as PDF','طباعة / حفظ PDF')}</button>
+    <button class="btn" onclick="document.body.classList.remove('reviewing');window.scrollTo(0,0)"><span class="ic">↩️</span>${tr('Back to the exam','الرجوع إلى الامتحان')}</button>
+    <button class="btn" id="resetBtn"><span class="ic">🗑️</span>${tr('Clear all answers (teacher)','مسح كل الإجابات (للمعلّم)')}</button></div>`;
   r.innerHTML = h;
   document.body.classList.add('reviewing'); window.scrollTo(0,0);
-  speak([plainSeg('Well done. You have finished. Please tell your teacher.')]);
+  speak([plainSeg(tr('Well done. You have finished. Please tell your teacher.','أحسنت. لقد انتهيت. من فضلك أخبر معلّمك.'))]);
   if (EXAM.submitUrl) (async () => {
     clearTimeout(syncTimer); lastSent = '';
     let ok = await syncNow();
     for (let i = 0; !ok && i < 2; i++){ await new Promise(r => setTimeout(r, 3000)); ok = await syncNow(); }
     const n = document.getElementById('sendNote'); if (!n) return;
     n.className = 'sendnote noprint ' + (ok ? 'ok' : 'bad');
-    n.innerHTML = ok ? '✓ Your answers have been sent to your teacher.'
-      : '⚠ Your answers were not sent. Tell your teacher. <button class="btn small" id="retrySend">Try again</button>';
+    n.innerHTML = ok ? tr('✓ Your answers have been sent to your teacher.','✓ أُرسلت إجاباتك إلى معلّمك.')
+      : tr('⚠ Your answers were not sent. Tell your teacher. ','⚠ لم تُرسل إجاباتك. أخبر معلّمك. ') + '<button class="btn small" id="retrySend">' + tr('Try again','حاول مرة أخرى') + '</button>';
     const rb = document.getElementById('retrySend');
-    if (rb) rb.onclick = () => { lastSent=''; syncNow().then(ok2 => { if (ok2){ n.className='sendnote noprint ok'; n.textContent='✓ Your answers have been sent to your teacher.'; } }); };
+    if (rb) rb.onclick = () => { lastSent=''; syncNow().then(ok2 => { if (ok2){ n.className='sendnote noprint ok'; n.textContent=tr('✓ Your answers have been sent to your teacher.','✓ أُرسلت إجاباتك إلى معلّمك.'); } }); };
   })();
-  $('#resetBtn').onclick = () => showModal('Teacher: this clears every answer on this device so a new student can start.' + (EXAM.submitUrl ? ' Answers already sent to your Google Sheet are kept.' : ' Make sure you have saved the PDF first.'), [
-    ['Cancel', hideModal], ['Delete answers', () => { clearTimeout(syncTimer); try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); }, 'primary']]);
+  $('#resetBtn').onclick = () => showModal(tr('Teacher: this clears every answer on this device so a new student can start.','للمعلّم: هذا يمسح كل الإجابات على هذا الجهاز ليبدأ طالب جديد.') + (EXAM.submitUrl ? tr(' Answers already sent to your Google Sheet are kept.',' الإجابات التي أُرسلت إلى جدول Google تبقى محفوظة.') : tr(' Make sure you have saved the PDF first.',' تأكد أولًا من حفظ ملف PDF.')), [
+    [tr('Cancel','إلغاء'), hideModal], [tr('Delete answers','مسح الإجابات'), () => { clearTimeout(syncTimer); try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); }, 'primary']]);
 }
 if (state.finished) { /* reopened after finishing: stay on the exam so the teacher can review */ }
 </script>

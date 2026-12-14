@@ -81,6 +81,15 @@ header.top .sub{color:var(--muted);font-size:.8rem}
 .btn.primary{background:var(--red);color:#fff}
 .btn.primary:hover{background:var(--red-dark);border-color:transparent}
 .btn.small{min-height:40px;padding:4px 10px;font-size:.75rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn.loading .ic,.btn.speaking .ic{font-size:0!important}
+.btn.loading .ic::after{content:"";display:inline-block;width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+.btn.speaking .ic::after{content:"⏹";font-size:1.05rem}
+.btn.speaking{box-shadow:0 0 0 3px var(--hl)}
+.hear.loading{font-size:0!important}
+.hear.loading::after{content:"";display:inline-block;width:18px;height:18px;border:3px solid var(--navy);border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+.hear.speaking{background:var(--hl)!important}
+.voicehint{background:var(--navy-tint);border-radius:12px;padding:10px 14px;margin:12px 0;display:none;font-size:.85rem}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(226,29,57,.5)}50%{box-shadow:0 0 0 8px rgba(226,29,57,0)}}
 
 .ans{margin-top:10px}
@@ -180,6 +189,7 @@ html[dir=rtl] textarea,html[dir=rtl] input{direction:rtl}
   </header>
 
   <div class="warn" id="noMic"></div>
+  <div class="voicehint" id="voiceHint">🔊 <b>لقراءة أوضح وأكثر طبيعية:</b> افتح هذه الصفحة في متصفح <b>Microsoft Edge</b> واختر صوتًا ينتهي بكلمة «Natural» من قائمة «الصوت» في الأعلى.</div>
   <div class="warn" id="noVoice"><b>لا يوجد صوت عربي للقراءة على هذا الجهاز.</b> افتح هذه الصفحة في متصفح <b>Microsoft Edge</b>، ففيه أصوات عربية جاهزة. على جهاز Mac يمكن استخدام <b>Safari</b> أو <b>Chrome</b> بعد تثبيت صوت عربي (مثل «ماجد») من إعدادات النظام ← تسهيلات الاستخدام ← المحتوى المنطوق.</div>
 
   <div class="card help">
@@ -270,12 +280,15 @@ function loadVoices(){
   const sel = $('#voice'); const keep = store.get(KEY+':voice');
   sel.innerHTML = '';
   // prefer natural-sounding local voices
-  const rank = v => (AR ? (/Online|Natural/i.test(v.name)?0:1) : (/(UK|GB)/i.test(v.name+v.lang)?0:1)) + (v.localService?0:2) + (/Google|Natural|Premium|Enhanced|Daniel|Serena|Samantha|Karen|Moira/i.test(v.name)?0:1);
+  const natural = v => /Online|Natural|Neural|Premium|Enhanced/i.test(v.name);
+  const rank = v => (natural(v) ? -4 : 0) + (AR ? 0 : (/(UK|GB)/i.test(v.name+v.lang)?0:1)) + (v.localService?0:2) + (/Google|Natural|Premium|Enhanced|Daniel|Serena|Samantha|Karen|Moira/i.test(v.name)?0:1);
   voices.sort((a,b)=>rank(a)-rank(b));
   voices.forEach((v,i) => { const o=document.createElement('option'); o.value=v.name; o.textContent=v.name.replace(/Microsoft |Google /,''); sel.appendChild(o); });
   if (keep && voices.some(v=>v.name===keep)) sel.value = keep;
   if (AR){   // no Arabic voice on this computer: say so (this check runs again when voices finish loading)
     if (voices.length) document.getElementById('noVoice').style.display = 'none';
+    // only robotic (non-neural) Arabic voices here: suggest Edge, whose Arabic voices sound natural
+    document.getElementById('voiceHint').style.display = voices.length && !voices.some(natural) ? 'block' : 'none';
   }
 }
 if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; if (AR) setTimeout(() => { loadVoices(); if (!voices.length) document.getElementById('noVoice').style.display = 'block'; }, 2500); }
@@ -285,21 +298,42 @@ function clearHL(){
   document.querySelectorAll('.reading').forEach(e=>e.classList.remove('reading'));
   document.querySelectorAll('.w.on').forEach(e=>e.classList.remove('on'));
 }
-function stopSpeaking(){ speakToken++; if (synth) synth.cancel(); clearHL(); }
+function stopSpeaking(){ speakToken++; if (synth) synth.cancel(); clearHL(); btnState(null); }
+/* Listen buttons: spinner while the voice loads, then a stop sign while it speaks; press again to stop */
+let pendingBtn = null, activeBtn = null, loadTimer = null;
+function btnState(b, st){
+  clearTimeout(loadTimer);
+  if (activeBtn && activeBtn !== b){ activeBtn.classList.remove('loading','speaking'); activeBtn.removeAttribute('aria-busy'); }
+  activeBtn = b;
+  if (!b) return;
+  b.classList.toggle('loading', st === 'loading'); b.classList.toggle('speaking', st === 'speaking');
+  if (st === 'loading'){ b.setAttribute('aria-busy','true'); loadTimer = setTimeout(() => { if (activeBtn === b && b.classList.contains('loading')) btnState(null); }, 10000); }
+  else b.removeAttribute('aria-busy');
+  if (!st){ b.classList.remove('loading','speaking'); activeBtn = null; }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.btn.listen, button.hear');
+  if (!b) return;
+  if (b === activeBtn){ e.stopImmediatePropagation(); e.preventDefault(); stopSpeaking(); return; }   // second press = stop
+  pendingBtn = b; setTimeout(() => { if (pendingBtn === b) pendingBtn = null; }, 0);
+}, true);
 
 /* speak a list of segments one after another */
 function speak(segs, onDone){
   if (!synth){ return; }
+  const btn = pendingBtn; pendingBtn = null;
   stopListening();
   stopSpeaking();
   const token = speakToken;
+  if (btn) btnState(btn, 'loading');
+  const done = () => { if (token === speakToken && btn) btnState(null); };
   const rate = parseFloat($('#rate').value);
   const voice = voices.find(v => v.name === $('#voice').value);
   let i = 0;
   const next = () => {
     if (token !== speakToken) return;
     clearHL();
-    if (i >= segs.length){ onDone && onDone(); return; }
+    if (i >= segs.length){ done(); onDone && onDone(); return; }
     const seg = segs[i++];
     if (!(seg.say || seg.text).trim()){ next(); return; }
     // long numbers (barcodes, product codes) are read digit by digit
@@ -307,7 +341,7 @@ function speak(segs, onDone){
     const sameText = sayText === seg.text;
     const u = new SpeechSynthesisUtterance(sayText);
     u.rate = rate; if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = AR ? 'ar' : 'en-GB';
-    u.onstart = () => { if (seg.el){ seg.el.classList.add('reading'); seg.el.scrollIntoView({block:'nearest',behavior:'smooth'}); } };
+    u.onstart = () => { if (token === speakToken && btn) btnState(btn, 'speaking'); if (seg.el){ seg.el.classList.add('reading'); seg.el.scrollIntoView({block:'nearest',behavior:'smooth'}); } };
     u.onboundary = e => {
       if (!sameText) return;
       if (e.name && e.name !== 'word') return;
@@ -335,7 +369,7 @@ if (!SR){
 function getField(id){ return document.getElementById(id); }
 function setValue(id, val){
   const f = getField(id); f.value = val;
-  if (id === 'studentName') state.name = val; else state.answers[id] = val;
+  if (id === 'studentName') state.name = val; else { state.answers[id] = val; answering(); }
   save();
 }
 
@@ -440,7 +474,7 @@ function answerBlock(id, label, rows, sayLabel){
   const ta = document.createElement('textarea'); ta.id = id; ta.rows = rows;
   ta.setAttribute('aria-label', sayLabel || label || tr('Answer','الإجابة'));
   ta.value = state.answers[id] || '';
-  ta.oninput = () => { state.answers[id] = ta.value; save(); };
+  ta.oninput = () => { state.answers[id] = ta.value; answering(); save(); };
   wrap.appendChild(ta);
   const int = document.createElement('div'); int.className='interim'; int.id='int-'+id; wrap.appendChild(int);
   const tools = document.createElement('div'); tools.className = 'tools';
@@ -567,7 +601,7 @@ EXAM.questions.forEach((q, qi) => {
             if (picks.size >= p.pick){ speak([plainSeg(tr(`You have already chosen ${p.pick}. Press one of them again to un-choose it first.`, `لقد اخترت ${p.pick} من قبل. اضغط على اختيارك مرة أخرى لتلغيه أولًا.`))]); return; }
             picks.add(o); box.classList.add('sel'); speak([plainSeg(tr(`${oSay}. Chosen. You have chosen ${picks.size} of ${p.pick}.`, `${oSay}. تمّ الاختيار.`))]);
           }
-          state.picks[id] = [...picks]; save();
+          state.picks[id] = [...picks]; answering(); save();
         };
         box.append(pick, hear); grid.appendChild(box);
       });
@@ -629,6 +663,8 @@ function drawTimer(){
   b.querySelector('.ic').textContent = state.runStart ? '⏸' : '▶';
   b.querySelector('.lbl').textContent = state.runStart ? tr('Pause','إيقاف مؤقّت') : (state.elapsed ? tr('Resume','متابعة') : tr('Start','ابدأ'));
 }
+// the clock starts (or resumes) by itself as soon as the student answers anything
+function answering(){ if (!state.finished && !state.runStart && !EXAM.listenOnly) startTimer(); }
 function startTimer(){ if (!state.runStart){ state.runStart = Date.now(); save(); } drawTimer(); }
 function pauseTimer(){ if (state.runStart){ state.elapsed = elapsedNow(); state.runStart = null; save(); } drawTimer(); }
 $('#timerToggle').onclick = () => state.runStart ? pauseTimer() : startTimer();
@@ -675,16 +711,36 @@ function answerRows(){
 const hasContent = () => !!(state.finished || (state.name || '').trim()
   || Object.values(state.answers || {}).some(v => (v || '').trim())
   || Object.values(state.picks || {}).some(v => v && v.length));
+// "Finished" is what the Google Sheet script looks for, so an exam that was sent when its tab closed stays "Finished"
+// (and keeps updating if the student opens it again), with a note row so the teacher can see how it was sent.
+function payload(){
+  const answers = answerRows();
+  if (state.autoSubmitted && !state.finished) answers.unshift({ ref: tr('Submitted','طريقة التسليم'), marks: '', answer: tr('Automatically, when the exam tab was closed', 'تلقائيًا عند إغلاق صفحة الامتحان') });
+  return {
+    exam: EXAM.id, title: EXAM.title, year: EXAM.year, subject: EXAM.sheetSubject || EXAM.subject || '', sid: state.sid,
+    name: state.name || '', status: (state.finished || state.autoSubmitted) ? 'Finished' : 'In progress',
+    timeUsed: fmt(elapsedNow()), answers
+  };
+}
+const hasAnswers = () => Object.values(state.answers || {}).some(v => (v || '').trim()) || Object.values(state.picks || {}).some(v => v && v.length);
+/* closing the tab (or the browser) with answers in it submits the exam */
+window.addEventListener('pagehide', () => {
+  if (EXAM.listenOnly) return;
+  if (state.runStart){ state.elapsed = elapsedNow(); state.runStart = null; }   // the clock doesn't run while the page is closed
+  if (EXAM.submitUrl && !state.finished && hasAnswers()){
+    state.autoSubmitted = true;
+    const body = JSON.stringify(payload());
+    let sent = false;
+    try{ sent = navigator.sendBeacon(EXAM.submitUrl, new Blob([body], { type:'text/plain;charset=utf-8' })); }catch(e){}
+    if (!sent){ try{ fetch(EXAM.submitUrl, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body, keepalive:true }); }catch(e){} }
+  }
+  store.set(KEY, state);
+});
 async function syncNow(){
   if (!EXAM.submitUrl) return false;
   if (!hasContent()) return true;
   if (syncBusy){ syncAgain = true; return false; }
-  const payload = {
-    exam: EXAM.id, title: EXAM.title, year: EXAM.year, subject: EXAM.sheetSubject || EXAM.subject || '', sid: state.sid,
-    name: state.name || '', status: state.finished ? 'Finished' : 'In progress',
-    timeUsed: fmt(elapsedNow()), answers: answerRows()
-  };
-  const body = JSON.stringify(payload);
+  const body = JSON.stringify(payload());
   if (body === lastSent){ syncChip('ok', tr('✓ Saved','✓ تمّ الحفظ')); return true; }
   syncBusy = true; syncChip('', tr('Saving…','جارٍ الحفظ…'));
   let ok = false;
