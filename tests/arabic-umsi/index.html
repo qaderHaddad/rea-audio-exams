@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>اختبار نطق «أُمسي»</title>
+<style>
+body{font-family:"Noto Naskh Arabic","Geeza Pro",Tahoma,sans-serif;background:#F4F6F9;color:#16212E;margin:0;padding:24px;font-size:20px;line-height:1.9}
+.wrap{max-width:760px;margin:0 auto}
+h1{color:#1B4164;font-size:1.3rem;margin:0 0 6px}
+.note{color:#526274;font-size:.85rem}
+.row{display:flex;align-items:center;gap:14px;background:#fff;border:2px solid #D6DFE9;border-radius:12px;padding:12px 16px;margin:12px 0}
+.row b{color:#E21D39;min-width:1.6em;font-size:1.2rem}
+.row .t{flex:1}
+button{border:0;border-radius:10px;background:#E4ECF5;color:#1B4164;font:inherit;font-weight:700;padding:6px 14px;cursor:pointer;min-height:44px}
+select{font:inherit;font-size:.85rem;max-width:100%}
+</style>
+</head>
+<body><div class="wrap">
+<h1>اختبار نطق كلمة «أُمسي»</h1>
+<p class="note">افتح هذه الصفحة في Microsoft Edge، واختر نفس الصوت المستخدم في الامتحان، ثم استمع إلى كل سطر. أخبرني بحرف السطر الذي يُقرأ فيه «أُمْسي» بضمّ الهمزة (أُ) بشكل صحيح.</p>
+<p>الصوت: <select id="voice"></select></p>
+<div id="list"></div>
+</div>
+<script>
+const V = [
+  ['أ', 'أُمْسِي، وَأُصْبِحُ وَالذِّكْرَى مُجَدَّدَةٌ', 'الكتابة الحالية (همزة على الألف مع ضمّة)'],
+  ['ب', 'اُمْسِي، وَأُصْبِحُ وَالذِّكْرَى مُجَدَّدَةٌ', 'ألف عليها ضمّة بدون همزة'],
+  ['ج', 'ءُمْسِي، وَأُصْبِحُ وَالذِّكْرَى مُجَدَّدَةٌ', 'همزة مفردة عليها ضمّة'],
+  ['د', 'أُومْسِي، وَأُصْبِحُ وَالذِّكْرَى مُجَدَّدَةٌ', 'إضافة واو بعد الهمزة لإطالة الضمّة'],
+  ['هـ', 'أُ مْسِي، وَأُصْبِحُ وَالذِّكْرَى مُجَدَّدَةٌ', 'فصل الهمزة عن بقية الكلمة'],
+];
+const synth = speechSynthesis; let voices = [];
+function load(){ voices = synth.getVoices().filter(v => /^ar/i.test(v.lang)).sort((a,b) => (/Natural|Online/.test(b.name)) - (/Natural|Online/.test(a.name)));
+  const s = document.getElementById('voice'); s.innerHTML = ''; voices.forEach(v => { const o = document.createElement('option'); o.value = v.name; o.textContent = v.name; s.appendChild(o); }); }
+load(); synth.onvoiceschanged = load;
+const list = document.getElementById('list');
+V.forEach(([k, t, d]) => {
+  const r = document.createElement('div'); r.className = 'row';
+  r.innerHTML = `<b>${k}</b><div class="t">${t}<div class="note">${d}</div></div>`;
+  const b = document.createElement('button'); b.textContent = '🔊 استمع';
+  b.onclick = () => { synth.cancel(); const u = new SpeechSynthesisUtterance(t); const v = voices.find(x => x.name === document.getElementById('voice').value); if (v){ u.voice = v; u.lang = v.lang; } else u.lang = 'ar'; u.rate = 0.9; synth.speak(u); };
+  r.appendChild(b); list.appendChild(r);
+});
+</script>
+</body></html>
