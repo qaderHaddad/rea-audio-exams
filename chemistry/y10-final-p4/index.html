@@ -250,6 +250,29 @@ const KEY = 'audio-exam:' + EXAM.id;
 const newSid = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 let state = store.get(KEY) || { answers:{}, picks:{}, name:'', elapsed:0, runStart:null, finished:null };
 if (!state.sid){ state.sid = newSid(); store.set(KEY, state); }
+/* resume link: #resume=<deflate-raw, base64url JSON {answers, picks?, elapsed?}> fills in answers typed elsewhere (answers live only in the link, never in the page) */
+if (location.hash.startsWith('#resume=')) {
+  (async () => {
+    try {
+      const b64 = location.hash.slice(8).replace(/-/g,'+').replace(/_/g,'/');
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const txt = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      const d = JSON.parse(txt);
+      const s = store.get(KEY) || { answers:{}, picks:{}, name:'', elapsed:0, runStart:null, finished:null };
+      s.answers = s.answers || {}; s.picks = s.picks || {};
+      Object.entries(d.answers || {}).forEach(([k,v]) => { if (!(s.answers[k]||'').trim()) s.answers[k] = v; });
+      Object.entries(d.picks || {}).forEach(([k,v]) => { if (!(s.picks[k]||[]).length) s.picks[k] = v; });
+      if (d.elapsed && !s.elapsed) s.elapsed = d.elapsed;
+      s.finished = null; s.runStart = null; s.autoSubmitted = false;
+      s.sid = newSid();
+      store.set(KEY, s);
+    } catch(e) { console.error('resume link failed', e); }
+    store.set = () => {}; window.__resuming = true;
+    history.replaceState(null, '', location.pathname + location.search);
+    location.reload();
+  })();
+}
+
 if (state.started !== undefined){ delete state.started; }
 const save = () => { store.set(KEY, state); queueSync(); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -764,7 +787,7 @@ function payload(){
 }
 const hasAnswers = () => Object.values(state.answers || {}).some(v => (v || '').trim()) || Object.values(state.picks || {}).some(v => v && v.length);
 /* closing the tab (or the browser) with answers in it submits the exam */
-window.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', () => { if (window.__resuming) return;
   if (EXAM.listenOnly) return;
   if (state.runStart){ state.elapsed = elapsedNow(); state.runStart = null; }   // the clock doesn't run while the page is closed
   if (EXAM.submitUrl && !state.finished && hasAnswers()){
